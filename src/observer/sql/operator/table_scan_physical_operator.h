@@ -14,7 +14,7 @@ See the Mulan PSL v2 for more details. */
 
 #pragma once
 
-#include "common/rc.h"
+#include "common/status_code.h"
 #include "sql/operator/physical_operator.h"
 #include "storage/record/record_manager.h"
 #include "storage/record/phy_op_record_scanner.h"
@@ -29,7 +29,7 @@ class Table;
 class TableScanPhysicalOperator : public PhysicalOperator
 {
 public:
-  TableScanPhysicalOperator(Table *table, ReadWriteMode mode) : table_(table), mode_(mode) {}
+  TableScanPhysicalOperator(Table *table_pointer, ReadWriteMode mode) : table_(table_pointer), mode_(mode) {}
 
   virtual ~TableScanPhysicalOperator() = default;
 
@@ -59,7 +59,7 @@ private:
   ReadWriteMode                            mode_  = ReadWriteMode::READ_WRITE;
   RecordFileScanner                        record_scanner_;
   Record                                   current_record_;
-  RowTuple                                 tuple_;
+  RowTuple                                 tuple_data_;
 
   // view 会用到这个
   std::vector<std::unique_ptr<Expression>> predicates_;  // TODO chang predicate to table tuple filter

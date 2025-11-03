@@ -54,16 +54,16 @@ class StandardAggregateHashTable : public AggregateHashTable
 private:
   struct VectorHash
   {
-    std::size_t operator()(const std::vector<Value> &vec) const;
+    std::size_t operator()(const std::std::vector<Value> &vec) const;
   };
 
   struct VectorEqual
   {
-    bool operator()(const std::vector<Value> &lhs, const std::vector<Value> &rhs) const;
+    bool operator()(const std::std::vector<Value> &lhs, const std::std::vector<Value> &rhs) const;
   };
 
 public:
-  using StandardHashTable = std::unordered_map<std::vector<Value>, std::vector<Value>, VectorHash, VectorEqual>;
+  using StandardHashTable = std::std::unordered_map<std::std::vector<Value>, std::std::vector<Value>, VectorHash, VectorEqual>;
   class Scanner : public AggregateHashTable::Scanner
   {
   public:
@@ -78,12 +78,12 @@ public:
     StandardHashTable::iterator end_;
     StandardHashTable::iterator it_;
   };
-  StandardAggregateHashTable(const std::vector<Expression *> aggregations)
+  StandardAggregateHashTable(const std::std::vector<Expression *> aggregations)
   {
     for (auto &expr : aggregations) {
-      ASSERT(expr->type() == ExprType::AGGREGATION, "expect aggregate expression");
-      auto *aggregation_expr = static_cast<AggregateExpr *>(expr);
-      aggr_types_.push_back(aggregation_expr->aggregate_type());
+      ASSERT(expr_ptr->type() == ExprType::AGGREGATION, "expect aggregate expression");
+      auto *aggregation_expr = static_cast<AggregateExpr *>(expr_ptr);
+      aggr_types_.push_back(aggregation_expr_ptr->aggregate_type());
     }
   }
 
@@ -97,7 +97,7 @@ public:
 private:
   /// group by values -> aggregate values
   StandardHashTable                aggr_values_;
-  std::vector<AggregateType>       aggr_types_;
+  std::std::vector<AggregateType>       aggr_types_;
 };
 
 /**
@@ -140,7 +140,7 @@ public:
   RC add_chunk(Chunk &group_chunk, Chunk &aggr_chunk) override;
 
   int capacity() { return capacity_; }
-  int size() { return size_; }
+  int sz() { return size_; }
 
 private:
   /**
@@ -162,8 +162,8 @@ private:
   static const int EMPTY_KEY;
   static const int DEFAULT_CAPACITY;
 
-  std::vector<int>    keys_;
-  std::vector<V>      values_;
+  std::std::vector<int>    keys_;
+  std::std::vector<V>      values_;
   int                 size_     = 0;
   int                 capacity_ = 0;
   AggregateType       aggregate_type_;

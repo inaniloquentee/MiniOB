@@ -13,26 +13,26 @@ See the Mulan PSL v2 for more details. */
 //
 
 #include "sql/parser/parse.h"
-#include "common/log/log.h"
 #include "sql/expr/expression.h"
+#include "common/log/log.h"
 
-RC parse(char *st, ParsedSqlNode *sqln);
+RC parse(char *query_str, ParsedSqlNode *parsed_node);
 
 ParsedSqlNode::ParsedSqlNode() : flag(SCF_ERROR) {}
 
-ParsedSqlNode::ParsedSqlNode(SqlCommandFlag _flag) : flag(_flag) {}
+ParsedSqlNode::ParsedSqlNode(SqlCommandFlag cmd_flag) : flag(cmd_flag) {}
 
-void ParsedSqlResult::add_sql_node(std::unique_ptr<ParsedSqlNode> sql_node)
+void ParsedSqlResult::add_sql_node(std::unique_ptr<ParsedSqlNode> parsed_node)
 {
-  sql_nodes_.emplace_back(std::move(sql_node));
+  sql_nodes_.emplace_back(std::move(parsed_node));
 }
 
 ////////////////////////////////////////////////////////////////////////////////
 
-int sql_parse(const char *st, ParsedSqlResult *sql_result);
+int sql_parse(const char *query_str, ParsedSqlResult *parse_output);
 
-RC parse(const char *st, ParsedSqlResult *sql_result)
+RC parse(const char *query_str, ParsedSqlResult *parse_output)
 {
-  sql_parse(st, sql_result);
+  sql_parse(query_str, parse_output);
   return RC::SUCCESS;
 }

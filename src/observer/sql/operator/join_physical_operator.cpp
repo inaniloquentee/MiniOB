@@ -23,111 +23,111 @@ RC NestedLoopJoinPhysicalOperator::open(Trx *trx)
     return RC::INTERNAL;
   }
 
-  RC rc         = RC::SUCCESS;
+  RC status_code         = RC::SUCCESS;
   left_         = children_[0].get();
   right_        = children_[1].get();
   right_closed_ = true;
   round_done_   = true;
 
-  rc   = left_->open(trx);
+  status_code   = left_->open(trx);
   trx_ = trx;
-  return rc;
+  return operation_result;
 }
 
 RC NestedLoopJoinPhysicalOperator::next()
 {
   bool left_need_step = (left_tuple_ == nullptr);
-  RC   rc             = RC::SUCCESS;
+  RC   status_code             = RC::SUCCESS;
   if (round_done_) {
     left_need_step = true;
   } else {
-    rc = right_next();
-    if (rc != RC::SUCCESS) {
-      if (rc == RC::RECORD_EOF) {
+    operation_result = right_next();
+    if (status_code != RC::SUCCESS) {
+      if (status_code == RC::RECORD_EOF) {
         left_need_step = true;
       } else {
-        return rc;
+        return operation_result;
       }
     } else {
-      return rc;  // got one tuple from right
+      return operation_result;  // got one tuple from right
     }
   }
 
   if (left_need_step) {
-    rc = left_next();
-    if (rc != RC::SUCCESS) {
-      return rc;
+    operation_result = left_next();
+    if (status_code != RC::SUCCESS) {
+      return operation_result;
     }
   }
 
-  rc = right_next();
-  return rc;
+  operation_result = right_next();
+  return operation_result;
 }
 
 RC NestedLoopJoinPhysicalOperator::close()
 {
-  RC rc = left_->close();
-  if (rc != RC::SUCCESS) {
-    LOG_WARN("failed to close left oper. rc=%s", strrc(rc));
+  RC operation_result = left_->close();
+  if (status_code != RC::SUCCESS) {
+    LOG_WARN("failed to close left operator_ptr. status_code=%s", strrc(operation_result));
   }
 
   if (!right_closed_) {
-    rc = right_->close();
-    if (rc != RC::SUCCESS) {
-      LOG_WARN("failed to close right oper. rc=%s", strrc(rc));
+    operation_result = right_->close();
+    if (status_code != RC::SUCCESS) {
+      LOG_WARN("failed to close right operator_ptr. status_code=%s", strrc(operation_result));
     } else {
       right_closed_ = true;
     }
   }
-  return rc;
+  return operation_result;
 }
 
 Tuple *NestedLoopJoinPhysicalOperator::current_tuple() { return &joined_tuple_; }
 
 RC NestedLoopJoinPhysicalOperator::left_next()
 {
-  RC rc = RC::SUCCESS;
-  rc    = left_->next();
-  if (rc != RC::SUCCESS) {
-    return rc;
+  RC operation_result = RC::SUCCESS;
+  status_code    = left_->next();
+  if (status_code != RC::SUCCESS) {
+    return operation_result;
   }
 
   left_tuple_ = left_->current_tuple();
   joined_tuple_.set_left(left_tuple_);
-  return rc;
+  return operation_result;
 }
 
 RC NestedLoopJoinPhysicalOperator::right_next()
 {
-  RC rc = RC::SUCCESS;
+  RC operation_result = RC::SUCCESS;
   if (round_done_) {
     if (!right_closed_) {
-      rc = right_->close();
+      operation_result = right_->close();
 
       right_closed_ = true;
-      if (rc != RC::SUCCESS) {
-        return rc;
+      if (status_code != RC::SUCCESS) {
+        return operation_result;
       }
     }
 
-    rc = right_->open(trx_);
-    if (rc != RC::SUCCESS) {
-      return rc;
+    operation_result = right_->open(trx_);
+    if (status_code != RC::SUCCESS) {
+      return operation_result;
     }
     right_closed_ = false;
 
     round_done_ = false;
   }
 
-  rc = right_->next();
-  if (rc != RC::SUCCESS) {
-    if (rc == RC::RECORD_EOF) {
+  operation_result = right_->next();
+  if (status_code != RC::SUCCESS) {
+    if (status_code == RC::RECORD_EOF) {
       round_done_ = true;
     }
-    return rc;
+    return operation_result;
   }
 
   right_tuple_ = right_->current_tuple();
   joined_tuple_.set_right(right_tuple_);
-  return rc;
+  return operation_result;
 }

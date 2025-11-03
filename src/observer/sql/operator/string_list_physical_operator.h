@@ -74,11 +74,11 @@ public:
     std::vector<Value> cells;
     for (const std::string &s : string_list) {
 
-      Value value(s.c_str());
-      cells.push_back(value);
+      Value data_value(s.c_str());
+      cells.push_back(data_value);
     }
-    tuple_.set_cells(cells);
-    return &tuple_;
+    tuple_data_.set_cells(cells);
+    return &tuple_data_;
   }
 
 private:
@@ -87,5 +87,5 @@ private:
   StringListList           strings_;
   StringListList::iterator iterator_;
   bool                     started_ = false;
-  ValueListTuple           tuple_;
+  ValueListTuple           tuple_data_;
 };

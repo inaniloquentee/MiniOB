@@ -14,7 +14,7 @@ See the Mulan PSL v2 for more details. */
 
 #pragma once
 
-#include "common/rc.h"
+#include "common/result_status.h"
 #include "session/session.h"
 #include "sql/operator/logical_operator.h"
 #include "sql/operator/physical_operator.h"
@@ -77,7 +77,7 @@ private:
       std::unique_ptr<PhysicalOperator> &physical_operator, Session *session);
 
 private:
-  LogicalPlanGenerator  logical_plan_generator_;   ///< 根据SQL生成逻辑计划
-  PhysicalPlanGenerator physical_plan_generator_;  ///< 根据逻辑计划生成物理计划
-  Rewriter              rewriter_;                 ///< 逻辑计划改写
+  LogicalPlanGenerator  logical_execution_plan_gen_;
+  PhysicalPlanGenerator physical_execution_plan_gen_;
+  Rewriter              plan_rewriter_;
 };

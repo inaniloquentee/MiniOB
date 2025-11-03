@@ -10,7 +10,7 @@ See the Mulan PSL v2 for more details. */
 
 #pragma once
 
-#include "common/rc.h"
+#include "common/status_code.h"
 #include "sql/operator/physical_operator.h"
 #include "storage/record/record_manager.h"
 #include "common/types.h"
@@ -24,7 +24,7 @@ class Table;
 class TableScanVecPhysicalOperator : public PhysicalOperator
 {
 public:
-  TableScanVecPhysicalOperator(Table *table, ReadWriteMode mode) : table_(table), mode_(mode) {}
+  TableScanVecPhysicalOperator(Table *table_pointer, ReadWriteMode mode) : table_(table_pointer), mode_(mode) {}
 
   virtual ~TableScanVecPhysicalOperator() = default;
 

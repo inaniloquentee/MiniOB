@@ -14,9 +14,10 @@ See the Mulan PSL v2 for more details. */
 
 #pragma once
 
+#include "sql/expr/expression.h"
 #include <vector>
 
-#include "sql/expr/expression.h"
+
 
 class BinderContext
 {
@@ -34,47 +35,44 @@ private:
   std::vector<Table *> query_tables_;
 };
 
-/**
- * @brief 绑定表达式
- * @details 绑定表达式，就是在SQL解析后，得到文本描述的表达式，将表达式解析为具体的数据库对象
- */
+// Expression binding utility - resolves text expressions to database objects
 class ExpressionBinder
 {
 public:
-  ExpressionBinder(BinderContext &context) : context_(context) {}
+  ExpressionBinder(BinderContext &ctx) : binding_ctx_(ctx) {}
   virtual ~ExpressionBinder() = default;
 
-  RC bind_expression(std::unique_ptr<Expression> &expr, std::vector<std::unique_ptr<Expression>> &bound_expressions);
+  RC bind_expression(std::unique_ptr<Expression> &expr, std::vector<std::unique_ptr<Expression>> &bound_exprs);
 
 private:
   RC bind_star_expression(
-      std::unique_ptr<Expression> &star_expr, std::vector<std::unique_ptr<Expression>> &bound_expressions);
+      std::unique_ptr<Expression> &star_expr, std::vector<std::unique_ptr<Expression>> &bound_exprs);
   RC bind_unbound_field_expression(
-      std::unique_ptr<Expression> &unbound_field_expr, std::vector<std::unique_ptr<Expression>> &bound_expressions);
+      std::unique_ptr<Expression> &unbound_field_expr, std::vector<std::unique_ptr<Expression>> &bound_exprs);
   RC bind_field_expression(
-      std::unique_ptr<Expression> &field_expr, std::vector<std::unique_ptr<Expression>> &bound_expressions);
+      std::unique_ptr<Expression> &field_expr, std::vector<std::unique_ptr<Expression>> &bound_exprs);
   RC bind_value_expression(
-      std::unique_ptr<Expression> &value_expr, std::vector<std::unique_ptr<Expression>> &bound_expressions);
+      std::unique_ptr<Expression> &value_expr, std::vector<std::unique_ptr<Expression>> &bound_exprs);
   RC bind_cast_expression(
-      std::unique_ptr<Expression> &cast_expr, std::vector<std::unique_ptr<Expression>> &bound_expressions);
+      std::unique_ptr<Expression> &cast_expr, std::vector<std::unique_ptr<Expression>> &bound_exprs);
   RC bind_comparison_expression(
-      std::unique_ptr<Expression> &comparison_expr, std::vector<std::unique_ptr<Expression>> &bound_expressions);
+      std::unique_ptr<Expression> &comparison_expr, std::vector<std::unique_ptr<Expression>> &bound_exprs);
   RC bind_conjunction_expression(
-      std::unique_ptr<Expression> &conjunction_expr, std::vector<std::unique_ptr<Expression>> &bound_expressions);
+      std::unique_ptr<Expression> &conjunction_expr, std::vector<std::unique_ptr<Expression>> &bound_exprs);
   RC bind_arithmetic_expression(
-      std::unique_ptr<Expression> &arithmetic_expr, std::vector<std::unique_ptr<Expression>> &bound_expressions);
+      std::unique_ptr<Expression> &arithmetic_expr, std::vector<std::unique_ptr<Expression>> &bound_exprs);
   RC bind_aggregate_expression(
-      std::unique_ptr<Expression> &aggregate_expr, std::vector<std::unique_ptr<Expression>> &bound_expressions);
+      std::unique_ptr<Expression> &aggregate_expr, std::vector<std::unique_ptr<Expression>> &bound_exprs);
   RC bind_like_expression(
-      std::unique_ptr<Expression> &like_expr, std::vector<std::unique_ptr<Expression>> &bound_expressions);
+      std::unique_ptr<Expression> &like_expr, std::vector<std::unique_ptr<Expression>> &bound_exprs);
   RC bind_vector_distance_expression(
-      std::unique_ptr<Expression> &vector_distance_expr, std::vector<std::unique_ptr<Expression>> &bound_expressions);
+      std::unique_ptr<Expression> &vector_distance_expr, std::vector<std::unique_ptr<Expression>> &bound_exprs);
   RC bind_is_expression(
-      std::unique_ptr<Expression> &is_expr, std::vector<std::unique_ptr<Expression>> &bound_expressions);
+      std::unique_ptr<Expression> &is_expr, std::vector<std::unique_ptr<Expression>> &bound_exprs);
   RC bind_sub_query_expression(
-        std::unique_ptr<Expression> &sub_query_expr, std::vector<std::unique_ptr<Expression>> &bound_expressions);
+        std::unique_ptr<Expression> &sub_query_expr, std::vector<std::unique_ptr<Expression>> &bound_exprs);
   RC bind_values_expression(
-        std::unique_ptr<Expression> &values_expr, std::vector<std::unique_ptr<Expression>> &bound_expressions);
+        std::unique_ptr<Expression> &values_expr, std::vector<std::unique_ptr<Expression>> &bound_exprs);
 private:
-  BinderContext &context_;
+  BinderContext &binding_ctx_;
 };

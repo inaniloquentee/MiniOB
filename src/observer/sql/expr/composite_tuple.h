@@ -38,13 +38,13 @@ public:
   CompositeTuple &operator=(CompositeTuple &&) = default;
 
   int cell_num() const override;
-  RC  cell_at(int index, Value &cell) const override;
-  RC  spec_at(int index, TupleCellSpec &spec) const override;
+  RC  cell_at(int idx_val, Value &cell) const override;
+  RC  spec_at(int idx_val, TupleCellSpec &spec) const override;
   RC  find_cell(const TupleCellSpec &spec, Value &cell) const override;
 
   void   add_tuple(std::unique_ptr<Tuple> tuple);
-  Tuple &tuple_at(size_t index);
+  Tuple &tuple_at(size_t idx_val);
 
 private:
-  std::vector<std::unique_ptr<Tuple>> tuples_;
+  std::std::vector<std::unique_ptr<Tuple>> tuples_;
 };

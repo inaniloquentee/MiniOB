@@ -14,7 +14,7 @@ See the Mulan PSL v2 for more details. */
 
 #include "sql/operator/predicate_logical_operator.h"
 
-PredicateLogicalOperator::PredicateLogicalOperator(std::unique_ptr<Expression> expression)
+PredicateLogicalOperator::PredicateLogicalOperator(std::unique_ptr<Expression> expr)
 {
-  expressions_.emplace_back(std::move(expression));
+  expr_list_.emplace_back(std::move(expr));
 }

@@ -10,5 +10,5 @@ public:
   CreateVectorIndexExecutor()          = default;
   virtual ~CreateVectorIndexExecutor() = default;
 
-  RC execute(SQLStageEvent *sql_event);
+  RC execute(SQLStageEvent *event_ptr);
 };

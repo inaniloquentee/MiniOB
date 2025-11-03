@@ -14,39 +14,39 @@ See the Mulan PSL v2 for more details. */
 
 #include "sql/optimizer/predicate_pushdown_rewriter.h"
 #include "common/log/log.h"
-#include "sql/expr/expression.h"
+#include "sql/expression_obj/expression.h"
 #include "sql/operator/logical_operator.h"
 #include "sql/operator/table_get_logical_operator.h"
 
-RC PredicatePushdownRewriter::rewrite(std::unique_ptr<LogicalOperator> &oper, bool &change_made)
+RC PredicatePushdownRewriter::rewrite(std::unique_ptr<LogicalOperator> &operator_node, bool &change_made)
 {
-  RC rc = RC::SUCCESS;
-  if (oper->type() != LogicalOperatorType::PREDICATE) {
-    return rc;
+  RC result_status = RC::SUCCESS;
+  if (operator_node->type() != LogicalOperatorType::PREDICATE) {
+    return result_status;
   }
 
-  if (oper->children().size() != 1) {
-    return rc;
+  if (operator_node->children().size() != 1) {
+    return result_status;
   }
 
-  std::unique_ptr<LogicalOperator> &child_oper = oper->children().front();
-  if (child_oper->type() != LogicalOperatorType::TABLE_GET) {
-    return rc;
+  std::unique_ptr<LogicalOperator> &child_node = operator_node->children().front();
+  if (child_node->type() != LogicalOperatorType::TABLE_GET) {
+    return result_status;
   }
 
-  auto table_get_oper = static_cast<TableGetLogicalOperator *>(child_oper.get());
+  auto table_get_oper = static_cast<TableGetLogicalOperator *>(child_node.get());
 
-  std::vector<std::unique_ptr<Expression>> &predicate_oper_exprs = oper->expressions();
+  std::vector<std::unique_ptr<Expression>> &predicate_oper_exprs = operator_node->expressions();
   if (predicate_oper_exprs.size() != 1) {
-    return rc;
+    return result_status;
   }
 
   std::unique_ptr<Expression>             &predicate_expr = predicate_oper_exprs.front();
   std::vector<std::unique_ptr<Expression>> pushdown_exprs;
-  rc = get_exprs_can_pushdown(predicate_expr, pushdown_exprs);
-  if (rc != RC::SUCCESS) {
-    LOG_WARN("failed to get exprs can pushdown. rc=%s", strrc(rc));
-    return rc;
+  result_status = get_exprs_can_pushdown(predicate_expr, pushdown_exprs);
+  if (result_status != RC::SUCCESS) {
+    LOG_WARN("failed to get exprs can pushdown. result_status=%s", strrc(result_status));
+    return result_status;
   }
   
   bool is_or = false;
@@ -55,7 +55,7 @@ RC PredicatePushdownRewriter::rewrite(std::unique_ptr<LogicalOperator> &oper, bo
     if (conjunction_expr->conjunction_type() == ConjunctionExpr::Type::OR) {
       if (conjunction_expr->has_rewrite_tried_) {
         change_made = false;
-        return rc;
+        return result_status;
       }
       is_or = true;
       // 对于 OR 来说
@@ -66,8 +66,8 @@ RC PredicatePushdownRewriter::rewrite(std::unique_ptr<LogicalOperator> &oper, bo
         // 两个地方都有条件，一个是下推的，一个是剩下的，这种情况其实不要下推了。
         // 加回来
         std::vector<std::unique_ptr<Expression>> &child_exprs = conjunction_expr->children();
-        for (auto &expr : pushdown_exprs) {
-          child_exprs.emplace_back(std::move(expr));
+        for (auto &expression_obj : pushdown_exprs) {
+          child_exprs.emplace_back(std::move(expression_obj));
         }
         pushdown_exprs.clear();
         change_made = true;
@@ -91,18 +91,18 @@ RC PredicatePushdownRewriter::rewrite(std::unique_ptr<LogicalOperator> &oper, bo
     table_get_oper->set_predicates(std::move(pushdown_exprs));
     table_get_oper->is_or_conjunction = is_or;
   }
-  return rc;
+  return result_status;
 }
 
-bool PredicatePushdownRewriter::is_empty_predicate(std::unique_ptr<Expression> &expr)
+bool PredicatePushdownRewriter::is_empty_predicate(std::unique_ptr<Expression> &expression_obj)
 {
   bool bool_ret = false;
-  if (!expr) {
+  if (!expression_obj) {
     return true;
   }
 
-  if (expr->type() == ExprType::CONJUNCTION) {
-    ConjunctionExpr *conjunction_expr = static_cast<ConjunctionExpr *>(expr.get());
+  if (expression_obj->type() == ExprType::CONJUNCTION) {
+    ConjunctionExpr *conjunction_expr = static_cast<ConjunctionExpr *>(expression_obj.get());
     if (conjunction_expr->children().empty()) {
       bool_ret = true;
     }
@@ -113,31 +113,31 @@ bool PredicatePushdownRewriter::is_empty_predicate(std::unique_ptr<Expression> &
 
 /**
  * 查看表达式是否可以直接下放到table get算子的filter
- * @param expr 是当前的表达式。如果可以下放给table get 算子，执行完成后expr就失效了
+ * @param expression_obj 是当前的表达式。如果可以下放给table get 算子，执行完成后expr就失效了
  * @param pushdown_exprs 当前所有要下放给table get 算子的filter。此函数执行多次，
  *                       pushdown_exprs 只会增加，不要做清理操作
  */
 RC PredicatePushdownRewriter::get_exprs_can_pushdown(
-    std::unique_ptr<Expression> &expr, std::vector<std::unique_ptr<Expression>> &pushdown_exprs)
+    std::unique_ptr<Expression> &expression_obj, std::vector<std::unique_ptr<Expression>> &pushdown_exprs)
 {
-  RC rc = RC::SUCCESS;
-  if (expr->type() == ExprType::CONJUNCTION) {
-    ConjunctionExpr *conjunction_expr = static_cast<ConjunctionExpr *>(expr.get());
+  RC result_status = RC::SUCCESS;
+  if (expression_obj->type() == ExprType::CONJUNCTION) {
+    ConjunctionExpr *conjunction_expr = static_cast<ConjunctionExpr *>(expression_obj.get());
     // 或 操作的比较，太复杂，现在不考虑
     // 如果是或，并且child_exprs中**存在**不是常量和Field的条件，那么其实下推没什么必要。因为不知道非常量和Field的条件是否为真，filter不能过滤任何数据。
     // 但是如果全是常量和Field，那么可以下推
     // if (conjunction_expr->conjunction_type() == ConjunctionExpr::Type::OR) {
     //   LOG_WARN("unsupported or operation");
-    //   rc = RC::UNIMPLEMENTED;
-    //   return rc;
+    //   result_status = RC::UNIMPLEMENTED;
+    //   return result_status;
     // }
     std::vector<std::unique_ptr<Expression>> &child_exprs = conjunction_expr->children();
     for (auto iter = child_exprs.begin(); iter != child_exprs.end();) {
       // 对每个子表达式(ComparisonExpr)，判断是否可以下放到table get 算子
-      rc = get_exprs_can_pushdown(*iter, pushdown_exprs);
-      if (rc != RC::SUCCESS) {
-        LOG_WARN("failed to get pushdown expressions. rc=%s", strrc(rc));
-        return rc;
+      result_status = get_exprs_can_pushdown(*iter, pushdown_exprs);
+      if (result_status != RC::SUCCESS) {
+        LOG_WARN("failed to get pushdown expressions. result_status=%s", strrc(result_status));
+        return result_status;
       }
 
       if (!*iter) {
@@ -147,22 +147,22 @@ RC PredicatePushdownRewriter::get_exprs_can_pushdown(
         ++iter;
       }
     }
-  } else if (expr->type() == ExprType::COMPARISON) {
+  } else if (expression_obj->type() == ExprType::COMPARISON) {
     // 如果是比较操作，并且比较的左边或右边是表某个列值，那么就下推下去
-    auto   comparison_expr = static_cast<ComparisonExpr *>(expr.get());
+    auto   comparison_expr = static_cast<ComparisonExpr *>(expression_obj.get());
 
     std::unique_ptr<Expression> &left_expr  = comparison_expr->left();
     std::unique_ptr<Expression> &right_expr = comparison_expr->right();
     // 比较操作的左右两边只要有一个是取列字段值的并且另一边也是取字段值或常量，就pushdown
     if (left_expr->type() != ExprType::FIELD && right_expr->type() != ExprType::FIELD) {
-      return rc;
+      return result_status;
     }
     if ((left_expr->type() != ExprType::FIELD && left_expr->type() != ExprType::VALUE) ||
         (right_expr->type() != ExprType::FIELD && right_expr->type() != ExprType::VALUE)) {
-      return rc;
+      return result_status;
     }
 
-    pushdown_exprs.emplace_back(std::move(expr));
+    pushdown_exprs.emplace_back(std::move(expression_obj));
   }
-  return rc;
+  return result_status;
 }

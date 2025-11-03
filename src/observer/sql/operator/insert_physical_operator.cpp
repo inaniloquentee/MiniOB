@@ -20,101 +20,96 @@ See the Mulan PSL v2 for more details. */
 
 using namespace std;
 
-InsertPhysicalOperator::InsertPhysicalOperator(Table *table, vector<Value> &&values)
-    : table_(table), values_(std::move(values))
+InsertPhysicalOperator::InsertPhysicalOperator(Table *table_pointer, vector<Value> &&values)
+    : table_(table_pointer), values_(std::move(values))
 {}
 
 RC InsertPhysicalOperator::open(Trx *trx)
 {
-  RC rc = RC::SUCCESS;
-  Record record;
+  RC status = RC::SUCCESS;
+  Record rec;
 
   if (table_->is_view()) {
-    // 重新编排 Values
+    // Reorganize values for view insertion
     auto *view = static_cast<View *>(table_);
     auto base_tables = view->base_tables();
-    unordered_map<string, std::vector<Value>> base_table_values;
-    unordered_map<string, Table *> base_table_map;
-    for (auto *base_table : base_tables) {
-      // 对于某个 base table（可能有join，会有多个base table）
-      std::vector<Value> base_table_value;
-      for (auto &field : *base_table->table_meta().field_metas()) {
-        // 遍历这个 base table 的所有 field
-        bool found = false;
-        Value value;
-        size_t idx = 0;
-        string view_field_name;
+    unordered_map<string, std::vector<Value>> values_by_table;
+    unordered_map<string, Table *> table_map;
+    
+    for (auto *base_tbl : base_tables) {
+      std::vector<Value> tbl_values;
+      
+      for (auto &base_field : *base_tbl->table_meta().field_metas()) {
+        bool field_matched = false;
+        Value field_value;
+        size_t value_idx = 0;
+        
         for (auto &view_field : *view->table_meta().field_metas()) {
-          // 遍历视图的所有 field
-          // if (field.name() == view_field.name()) { // 犯错误了
-          if (view->attrs_name().empty()) {
-            view_field_name = view_field.name();
-          } else {
-            view_field_name = view->find_base_table_field_name(view_field.name());
-          }
+          string actual_field_name = view->attrs_name().empty() ? 
+            view_field.name() : 
+            view->find_base_table_field_name(view_field.name());
 
-
-          // 检查这个视图当中的 field_name 在不在 insert 用户指定的 attrs_name 里面
+          // Check if field is in user-specified attribute list
           if (!attrs_name_.empty()) {
             if (find(attrs_name_.begin(), attrs_name_.end(), view_field.name()) == attrs_name_.end()) {
-              // 如果不在 attrs_name 里面，就不用插入了
               continue;
             }
           }
 
-
-          if (strcmp(field.name(), view_field_name.c_str()) == 0) {
-            // 如果找到一个视图的 field 和 base table 的 field 名字相同
-            found = true;
-            value = values_[idx];
+          if (strcmp(base_field.name(), actual_field_name.c_str()) == 0) {
+            field_matched = true;
+            field_value = values_[value_idx];
             break;
           }
-          ++idx;
+          ++value_idx;
         }
-        if (!found) {
-          // 如果没有找到，判断可不可为null
-          if (!field.nullable()) {
-            LOG_WARN("when handing view insert, field %s is not nullable, so we cannot insert", field.name()); 
+        
+        if (!field_matched) {
+          if (!base_field.nullable()) {
+            LOG_WARN("view insert error: field %s is not nullable", base_field.name()); 
             return RC::INVALID_ARGUMENT;
           }
-          value.set_null();
+          field_value.set_null();
         }
-        base_table_value.push_back(value);
+        tbl_values.push_back(field_value);
       }
-      base_table_map[base_table->name()] = base_table;
-      base_table_values[base_table->name()] = base_table_value;
+      
+      table_map[base_tbl->name()] = base_tbl;
+      values_by_table[base_tbl->name()] = tbl_values;
     }
     
-    // 插入
-    for (auto &base_table : base_tables) {
-      auto &values = base_table_values[base_table->name()];
-      Record record;
-      rc = base_table->make_record(static_cast<int>(values.size()), values.data(), record);
-      if (rc != RC::SUCCESS) {
-        LOG_WARN("failed to make record. rc=%s", strrc(rc));
-        return rc;
+    // Perform insertions
+    for (auto *base_tbl : base_tables) {
+      auto &tbl_values = values_by_table[base_tbl->name()];
+      Record tbl_rec;
+      
+      status = base_tbl->make_record(static_cast<int>(tbl_values.size()), tbl_values.data(), tbl_rec);
+      if (status != RC::SUCCESS) {
+        LOG_WARN("failed to make record. status_code=%s", strrc(status));
+        return status;
       }
-      rc = trx->insert_record(base_table, record);
-      if (rc != RC::SUCCESS) {
-        LOG_WARN("failed to insert record by transaction. rc=%s", strrc(rc));
-        return rc;
+      
+      status = trx->insert_record(base_tbl, tbl_rec);
+      if (status != RC::SUCCESS) {
+        LOG_WARN("failed to insert record by transaction. status_code=%s", strrc(status));
+        return status;
       }
     }
 
   } else {
-    rc = table_->make_record(static_cast<int>(values_.size()), values_.data(), record);
-    if (rc != RC::SUCCESS) {
-      LOG_WARN("failed to make record. rc=%s", strrc(rc));
-      return rc;
+    status = table_->make_record(static_cast<int>(values_.size()), values_.data(), rec);
+    if (status != RC::SUCCESS) {
+      LOG_WARN("failed to make record. status_code=%s", strrc(status));
+      return status;
     }
 
-    rc = trx->insert_record(table_, record);
-    if (rc != RC::SUCCESS) {
-      LOG_WARN("failed to insert record by transaction. rc=%s", strrc(rc));
+    status = trx->insert_record(table_, rec);
+    if (status != RC::SUCCESS) {
+      LOG_WARN("failed to insert record by transaction. status_code=%s", strrc(status));
     }
   }
 
-  return rc;
+  return status;
 }
 
 RC InsertPhysicalOperator::next() { return RC::RECORD_EOF; }

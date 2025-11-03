@@ -25,7 +25,7 @@ See the Mulan PSL v2 for more details. */
 class IndexScanPhysicalOperator : public PhysicalOperator
 {
 public:
-  IndexScanPhysicalOperator(Table *table, Index *index, ReadWriteMode mode, const std::vector<Value> &left_values,
+  IndexScanPhysicalOperator(Table *table_pointer, Index *idx_ptr, ReadWriteMode mode, const std::vector<Value> &left_values,
       bool left_inclusive, const std::vector<Value> &right_values, bool right_inclusive);
 
   virtual ~IndexScanPhysicalOperator() = default;
@@ -57,7 +57,7 @@ private:
   RecordFileHandler *record_handler_ = nullptr;
 
   Record   current_record_;
-  RowTuple tuple_;
+  RowTuple tuple_data_;
 
   std::vector<Value> left_values_;
   std::vector<Value> right_values_;

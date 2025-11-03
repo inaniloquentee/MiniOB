@@ -26,18 +26,18 @@ Rewriter::Rewriter()
   rewrite_rules_.emplace_back(new PredicatePushdownRewriter);
 }
 
-RC Rewriter::rewrite(std::unique_ptr<LogicalOperator> &oper, bool &change_made)
+RC Rewriter::rewrite(std::unique_ptr<LogicalOperator> &operator_node, bool &change_made)
 {
-  RC rc = RC::SUCCESS;
+  RC result_status = RC::SUCCESS;
 
   change_made = false;
   for (std::unique_ptr<RewriteRule> &rule : rewrite_rules_) {
     bool sub_change_made = false;
 
-    rc = rule->rewrite(oper, sub_change_made);
-    if (rc != RC::SUCCESS) {
-      LOG_WARN("failed to rewrite logical operator. rc=%s", strrc(rc));
-      return rc;
+    result_status = rule->rewrite(operator_node, sub_change_made);
+    if (result_status != RC::SUCCESS) {
+      LOG_WARN("failed to rewrite logical operator. result_status=%s", strrc(result_status));
+      return result_status;
     }
 
     if (sub_change_made && !change_made) {
@@ -45,22 +45,22 @@ RC Rewriter::rewrite(std::unique_ptr<LogicalOperator> &oper, bool &change_made)
     }
   }
 
-  if (rc != RC::SUCCESS) {
-    return rc;
+  if (result_status != RC::SUCCESS) {
+    return result_status;
   }
 
-  std::vector<std::unique_ptr<LogicalOperator>> &child_opers = oper->children();
-  for (auto &child_oper : child_opers) {
+  std::vector<std::unique_ptr<LogicalOperator>> &child_opers = operator_node->children();
+  for (auto &child_node : child_opers) {
     bool sub_change_made = false;
-    rc                   = this->rewrite(child_oper, sub_change_made);
-    if (rc != RC::SUCCESS) {
-      LOG_WARN("failed to rewrite child oper. rc=%s", strrc(rc));
-      return rc;
+    result_status                   = this->rewrite(child_node, sub_change_made);
+    if (result_status != RC::SUCCESS) {
+      LOG_WARN("failed to rewrite child operator_node. result_status=%s", strrc(result_status));
+      return result_status;
     }
 
     if (sub_change_made && !change_made) {
       change_made = true;
     }
   }
-  return rc;
+  return result_status;
 }

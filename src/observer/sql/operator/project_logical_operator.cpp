@@ -18,5 +18,5 @@ using namespace std;
 
 ProjectLogicalOperator::ProjectLogicalOperator(vector<unique_ptr<Expression>> &&expressions, int limit) : limit_(limit)
 {
-  expressions_ = std::move(expressions);
+  expr_list_ = std::move(expressions);
 }

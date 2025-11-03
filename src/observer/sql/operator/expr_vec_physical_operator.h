@@ -12,25 +12,24 @@ See the Mulan PSL v2 for more details. */
 
 #include "sql/operator/physical_operator.h"
 
-/**
- * @brief 表达式物理算子(Vectorized)
- * @ingroup PhysicalOperator
- */
+// Vectorized physical operator for expr evaluation
 class ExprVecPhysicalOperator : public PhysicalOperator
 {
 public:
-  ExprVecPhysicalOperator(std::vector<Expression *> &&expressions);
+  ExprVecPhysicalOperator(std::vector<Expression *> &&expr_list);
 
   virtual ~ExprVecPhysicalOperator() = default;
 
-  PhysicalOperatorType type() const override { return PhysicalOperatorType::EXPR_VEC; }
+  PhysicalOperatorType type() const override { 
+    return PhysicalOperatorType::EXPR_VEC; 
+  }
 
   RC open(Trx *trx) override;
   RC next(Chunk &chunk) override;
   RC close() override;
 
 private:
-  std::vector<Expression *> expressions_;  /// 表达式
-  Chunk                     chunk_;
-  Chunk                     evaled_chunk_;
+  std::vector<Expression *> expr_collection_;
+  Chunk                     input_data_;
+  Chunk                     output_data_;
 };

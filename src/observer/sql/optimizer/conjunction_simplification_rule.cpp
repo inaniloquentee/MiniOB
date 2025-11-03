@@ -14,26 +14,26 @@ See the Mulan PSL v2 for more details. */
 
 #include "sql/optimizer/conjunction_simplification_rule.h"
 #include "common/log/log.h"
-#include "sql/expr/expression.h"
+#include "sql/expression_obj/expression.h"
 
-RC try_to_get_bool_constant(std::unique_ptr<Expression> &expr, bool &constant_value)
+RC try_to_get_bool_constant(std::unique_ptr<Expression> &expression_obj, bool &constant_value)
 {
-  if (expr->type() == ExprType::VALUE && expr->value_type() == AttrType::BOOLEANS) {
-    auto value_expr = static_cast<ValueExpr *>(expr.get());
+  if (expression_obj->type() == ExprType::VALUE && expression_obj->value_type() == AttrType::BOOLEANS) {
+    auto value_expr = static_cast<ValueExpr *>(expression_obj.get());
     constant_value  = value_expr->get_value().get_boolean();
     return RC::SUCCESS;
   }
   return RC::INTERNAL;
 }
-RC ConjunctionSimplificationRule::rewrite(std::unique_ptr<Expression> &expr, bool &change_made)
+RC ConjunctionSimplificationRule::rewrite(std::unique_ptr<Expression> &expression_obj, bool &change_made)
 {
-  RC rc = RC::SUCCESS;
-  if (expr->type() != ExprType::CONJUNCTION) {
-    return rc;
+  RC result_status = RC::SUCCESS;
+  if (expression_obj->type() != ExprType::CONJUNCTION) {
+    return result_status;
   }
 
   change_made                                                = false;
-  auto                                      conjunction_expr = static_cast<ConjunctionExpr *>(expr.get());
+  auto                                      conjunction_expr = static_cast<ConjunctionExpr *>(expression_obj.get());
 
   std::vector<std::unique_ptr<Expression>> &child_exprs      = conjunction_expr->children();
 
@@ -42,9 +42,9 @@ RC ConjunctionSimplificationRule::rewrite(std::unique_ptr<Expression> &expr, boo
   for (auto iter = child_exprs.begin(); iter != child_exprs.end();) {
     bool constant_value = false;
 
-    rc                  = try_to_get_bool_constant(*iter, constant_value);
-    if (rc != RC::SUCCESS) {
-      rc = RC::SUCCESS;
+    result_status                  = try_to_get_bool_constant(*iter, constant_value);
+    if (result_status != RC::SUCCESS) {
+      result_status = RC::SUCCESS;
       ++iter;
       continue;
     }
@@ -56,8 +56,8 @@ RC ConjunctionSimplificationRule::rewrite(std::unique_ptr<Expression> &expr, boo
         // always be false
         std::unique_ptr<Expression> child_expr = std::move(child_exprs.front());
         child_exprs.clear();
-        expr = std::move(child_expr);
-        return rc;
+        expression_obj = std::move(child_expr);
+        return result_status;
       }
     } else {
       // conjunction_type == OR
@@ -65,8 +65,8 @@ RC ConjunctionSimplificationRule::rewrite(std::unique_ptr<Expression> &expr, boo
         // always be true
         std::unique_ptr<Expression> child_expr = std::move(child_exprs.front());
         child_exprs.clear();
-        expr = std::move(child_expr);
-        return rc;
+        expression_obj = std::move(child_expr);
+        return result_status;
       } else {
         iter = child_exprs.erase(iter);
       }
@@ -76,10 +76,10 @@ RC ConjunctionSimplificationRule::rewrite(std::unique_ptr<Expression> &expr, boo
     LOG_TRACE("conjunction expression has only 1 child");
     std::unique_ptr<Expression> child_expr = std::move(child_exprs.front());
     child_exprs.clear();
-    expr = std::move(child_expr);
+    expression_obj = std::move(child_expr);
 
     change_made = true;
   }
 
-  return rc;
+  return result_status;
 }

@@ -34,15 +34,15 @@ public:
   RC next() override;
   RC close() override;
 
-  int cell_num() const { return tuple_.cell_num(); }
+  int cell_num() const { return tuple_data_.cell_num(); }
 
   Tuple *current_tuple() override;
 
   RC tuple_schema(TupleSchema &schema) const override;
 
 private:
-  std::vector<std::unique_ptr<Expression>>     expressions_;
-  ExpressionTuple<std::unique_ptr<Expression>> tuple_;
+  std::vector<std::unique_ptr<Expression>>     expr_list_;
+  ExpressionTuple<std::unique_ptr<Expression>> tuple_data_;
   int                                          limit_ = -1;
   int                                          count_ = 0;
 };

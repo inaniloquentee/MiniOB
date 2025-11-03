@@ -18,7 +18,7 @@ See the Mulan PSL v2 for more details. */
 #include <string>
 #include <vector>
 
-#include "common/rc.h"
+#include "common/status_code.h"
 #include "sql/expr/tuple.h"
 
 class Record;
@@ -88,11 +88,11 @@ public:
 
   virtual RC tuple_schema(TupleSchema &schema) const { return RC::UNIMPLEMENTED; }
 
-  void add_child(std::unique_ptr<PhysicalOperator> oper) { children_.emplace_back(std::move(oper)); }
+  void add_child(std::unique_ptr<PhysicalOperator> operator_ptr) { children_.emplace_back(std::move(operator_ptr)); }
 
   std::vector<std::unique_ptr<PhysicalOperator>> &children() { return children_; }
 
-  void set_outer_tuple(Tuple *tuple) { outer_tuple = tuple; }
+  void set_outer_tuple(Tuple *tuple_ptr) { outer_tuple = tuple_ptr; }
 
 protected:
   std::vector<std::unique_ptr<PhysicalOperator>> children_;

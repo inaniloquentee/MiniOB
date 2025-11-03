@@ -16,15 +16,14 @@ See the Mulan PSL v2 for more details. */
 
 #include "sql/operator/logical_operator.h"
 
-/**
- * @brief Explain逻辑算子
- * @ingroup LogicalOperator
- */
+// Logical operator for query plan explanation
 class ExplainLogicalOperator : public LogicalOperator
 {
 public:
   ExplainLogicalOperator()          = default;
   virtual ~ExplainLogicalOperator() = default;
 
-  LogicalOperatorType type() const override { return LogicalOperatorType::EXPLAIN; }
+  LogicalOperatorType type() const override { 
+    return LogicalOperatorType::EXPLAIN; 
+  }
 };

@@ -26,19 +26,19 @@ ScalarGroupByPhysicalOperator::ScalarGroupByPhysicalOperator(vector<Expression *
 
 RC ScalarGroupByPhysicalOperator::open(Trx *trx)
 {
-  ASSERT(children_.size() == 1, "group by operator only support one child, but got %d", children_.size());
+  ASSERT(children_.size() == 1, "group by operator only support one child_operator, but got %d", children_.size());
 
-  PhysicalOperator &child = *children_[0];
+  PhysicalOperator &child_operator = *children_[0];
 
   if (outer_tuple != nullptr) {
     LOG_DEBUG("msg from scala_groupby_phy_oper: we are in subquery");
-    child.set_outer_tuple(outer_tuple);
+    child_operator.set_outer_tuple(outer_tuple);
   }
   
-  RC                rc    = child.open(trx);
-  if (OB_FAIL(rc)) {
-    LOG_INFO("failed to open child operator. rc=%s", strrc(rc));
-    return rc;
+  RC                status_code    = child_operator.open(trx);
+  if (OB_FAIL(operation_result)) {
+    LOG_INFO("failed to open child_operator operator. status_code=%s", strrc(operation_result));
+    return operation_result;
   }
 
   ExpressionTuple<Expression *> group_value_expression_tuple(value_expressions_);
@@ -48,47 +48,47 @@ RC ScalarGroupByPhysicalOperator::open(Trx *trx)
   create_aggregator_list(aggregator_list);
 
   ValueListTuple child_tuple_to_value;
-  if (OB_FAIL(rc)) {
-    LOG_WARN("failed to make tuple to value list. rc=%s", strrc(rc));
-    return rc;
+  if (OB_FAIL(operation_result)) {
+    LOG_WARN("failed to make tuple to data_value list. status_code=%s", strrc(operation_result));
+    return operation_result;
   }
 
   CompositeTuple composite_tuple;
   composite_tuple.add_tuple(make_unique<ValueListTuple>(std::move(child_tuple_to_value)));
   group_value_ = make_unique<GroupValueType>(std::move(aggregator_list), std::move(composite_tuple));
 
-  while (OB_SUCC(rc = child.next())) {
-    Tuple *child_tuple = child.current_tuple();
-    if (nullptr == child_tuple) {
-      LOG_WARN("failed to get tuple from child operator. rc=%s", strrc(rc));
+  while (OB_SUCC(status_code = child_operator.next())) {
+    Tuple *child_tuple_ptr = child_operator.current_tuple();
+    if (nullptr == child_tuple_ptr) {
+      LOG_WARN("failed to get tuple from child_operator operator. status_code=%s", strrc(operation_result));
       return RC::INTERNAL;
     }
 
     // 计算需要做聚合的值
-    group_value_expression_tuple.set_tuple(child_tuple);
-    rc = aggregate(get<0>(*group_value_), group_value_expression_tuple);
-    if (OB_FAIL(rc)) {
-      LOG_WARN("failed to aggregate values. rc=%s", strrc(rc));
-      return rc;
+    group_value_expression_tuple.set_tuple(child_tuple_ptr);
+    operation_result = aggregate(get<0>(*group_value_), group_value_expression_tuple);
+    if (OB_FAIL(operation_result)) {
+      LOG_WARN("failed to aggregate values. status_code=%s", strrc(operation_result));
+      return operation_result;
     }
   }
 
-  if (RC::RECORD_EOF == rc) {
-    rc = RC::SUCCESS;
+  if (RC::RECORD_EOF == status_code) {
+    operation_result = RC::SUCCESS;
   }
 
-  if (OB_FAIL(rc)) {
-    LOG_WARN("failed to get next tuple. rc=%s", strrc(rc));
-    return rc;
+  if (OB_FAIL(operation_result)) {
+    LOG_WARN("failed to get next tuple. status_code=%s", strrc(operation_result));
+    return operation_result;
   }
 
   // 得到最终聚合后的值
   if (group_value_) {
-    rc = evaluate(*group_value_);
+    operation_result = evaluate(*group_value_);
   }
 
   emitted_ = false;
-  return rc;
+  return operation_result;
 }
 
 RC ScalarGroupByPhysicalOperator::next()

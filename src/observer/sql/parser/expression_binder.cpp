@@ -12,13 +12,14 @@ See the Mulan PSL v2 for more details. */
 // Created by Wangyunlai on 2024/05/29.
 //
 
-#include <algorithm>
-#include <cstdio>
-
-#include "common/log/log.h"
-#include "common/lang/string.h"
 #include "sql/parser/expression_binder.h"
 #include "sql/expr/expression_iterator.h"
+#include "common/lang/string.h"
+#include "common/log/log.h"
+#include <cstdio>
+#include <algorithm>
+
+
 
 using namespace std;
 using namespace common;
@@ -34,19 +35,19 @@ Table *BinderContext::find_table(const char *table_name) const
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-static void wildcard_fields(Table *table, vector<unique_ptr<Expression>> &expressions)
+static void wildcard_fields(Table *table, vector<unique_ptr<Expression>> &expr_list)
 {
-  const TableMeta &table_meta = table->table_meta();
-  const int        field_num  = table_meta.field_num();
-  for (int i = table_meta.sys_field_num(); i < field_num; i++) {
-    Field      field(table, table_meta.field(i));
+  const TableMeta &table_metadata = table->table_metadata();
+  const int        field_count  = table_metadata.field_num();
+  for (int iter_var = table_metadata.sys_field_num(); iter_var < field_count; iter_var++) {
+    Field      field(table, table_metadata.field(iter_var));
     FieldExpr *field_expr = new FieldExpr(field);
     field_expr->set_name(field.field_name());
-    expressions.emplace_back(field_expr);
+    expr_list.emplace_back(field_expr);
   }
 }
 
-RC ExpressionBinder::bind_expression(unique_ptr<Expression> &expr, vector<unique_ptr<Expression>> &bound_expressions)
+RC ExpressionBinder::bind_expression(unique_ptr<Expression> &expr, vector<unique_ptr<Expression>> &bound_exprs)
 {
   if (nullptr == expr) {
     return RC::SUCCESS;
@@ -211,7 +212,7 @@ RC ExpressionBinder::bind_unbound_field_expression(
     // 由于子查询 **可能** 会引进外部的表，这里我们只能通过字段名来确定表。
     bool found = false;
     for (Table *table_ : context_.query_tables()) {
-      if (table_->table_meta().field(field_name) != nullptr) {
+      if (table_->table_metadata().field(field_name) != nullptr) {
         if (found) {
           LOG_INFO("ambiguous field name: %s, cannot determine table for this field.", field_name);
           return RC::INVALID_ARGUMENT;
@@ -237,13 +238,13 @@ RC ExpressionBinder::bind_unbound_field_expression(
   if (0 == strcmp(field_name, "*")) {
     wildcard_fields(table, bound_expressions);
   } else {
-    const FieldMeta *field_meta = table->table_meta().field(field_name);
-    if (nullptr == field_meta) {
+    const FieldMeta *field_metadata = table->table_metadata().field(field_name);
+    if (nullptr == field_metadata) {
       LOG_INFO("no such field in table: %s.%s", table_name, field_name);
       return RC::SCHEMA_FIELD_MISSING;
     }
 
-    Field      field(table, field_meta);
+    Field      field(table, field_metadata);
     FieldExpr *field_expr = new FieldExpr(field);
     field_expr->set_alias(alias);
     field_expr->set_name(field_name);
@@ -284,9 +285,9 @@ RC ExpressionBinder::bind_cast_expression(
   vector<unique_ptr<Expression>> child_bound_expressions;
   unique_ptr<Expression>        &child_expr = cast_expr->child();
 
-  RC rc = bind_expression(child_expr, child_bound_expressions);
-  if (rc != RC::SUCCESS) {
-    return rc;
+  RC parse_result = bind_expression(child_expr, child_bound_expressions);
+  if (parse_result != RC::SUCCESS) {
+    return parse_result;
   }
 
   if (child_bound_expressions.size() != 1) {
@@ -317,9 +318,9 @@ RC ExpressionBinder::bind_comparison_expression(
   unique_ptr<Expression>        &left_expr  = comparison_expr->left();
   unique_ptr<Expression>        &right_expr = comparison_expr->right();
 
-  RC rc = bind_expression(left_expr, child_bound_expressions);
-  if (rc != RC::SUCCESS) {
-    return rc;
+  RC parse_result = bind_expression(left_expr, child_bound_expressions);
+  if (parse_result != RC::SUCCESS) {
+    return parse_result;
   }
 
   if (child_bound_expressions.size() != 1) {
@@ -333,9 +334,9 @@ RC ExpressionBinder::bind_comparison_expression(
   }
 
   child_bound_expressions.clear();
-  rc = bind_expression(right_expr, child_bound_expressions);
-  if (rc != RC::SUCCESS) {
-    return rc;
+  parse_result = bind_expression(right_expr, child_bound_expressions);
+  if (parse_result != RC::SUCCESS) {
+    return parse_result;
   }
 
   if (child_bound_expressions.size() != 1) {
@@ -367,9 +368,9 @@ RC ExpressionBinder::bind_conjunction_expression(
   for (unique_ptr<Expression> &child_expr : children) {
     child_bound_expressions.clear();
 
-    RC rc = bind_expression(child_expr, child_bound_expressions);
-    if (rc != RC::SUCCESS) {
-      return rc;
+    RC parse_result = bind_expression(child_expr, child_bound_expressions);
+    if (parse_result != RC::SUCCESS) {
+      return parse_result;
     }
 
     if (child_bound_expressions.size() != 1) {
@@ -401,13 +402,13 @@ RC ExpressionBinder::bind_arithmetic_expression(
   unique_ptr<Expression>        &left_expr  = arithmetic_expr->left();
   unique_ptr<Expression>        &right_expr = arithmetic_expr->right();
 
-  RC rc = RC::SUCCESS;
+  RC parse_result = RC::SUCCESS;
 
   // 负号表达式没有 left_expr
   if (arithmetic_expr->arithmetic_type() != ArithmeticExpr::Type::NEGATIVE) {
-    rc = bind_expression(left_expr, child_bound_expressions);
-    if (OB_FAIL(rc)) {
-      return rc;
+    parse_result = bind_expression(left_expr, child_bound_expressions);
+    if (OB_FAIL(parse_result)) {
+      return parse_result;
     }
 
     if (child_bound_expressions.size() != 1) {
@@ -422,9 +423,9 @@ RC ExpressionBinder::bind_arithmetic_expression(
   }
 
   child_bound_expressions.clear();
-  rc = bind_expression(right_expr, child_bound_expressions);
-  if (OB_FAIL(rc)) {
-    return rc;
+  parse_result = bind_expression(right_expr, child_bound_expressions);
+  if (OB_FAIL(parse_result)) {
+    return parse_result;
   }
 
   if (child_bound_expressions.size() != 1) {
@@ -472,18 +473,18 @@ RC check_aggregate_expression(AggregateExpr &expression)
 
   // 子表达式中不能再包含聚合表达式
   function<RC(std::unique_ptr<Expression> &)> check_aggregate_expr = [&](unique_ptr<Expression> &expr) -> RC {
-    RC rc = RC::SUCCESS;
+    RC parse_result = RC::SUCCESS;
     if (expr->type() == ExprType::AGGREGATION) {
       LOG_WARN("aggregate expression cannot be nested");
       return RC::INVALID_ARGUMENT;
     }
-    rc = ExpressionIterator::iterate_child_expr(*expr, check_aggregate_expr);
-    return rc;
+    parse_result = ExpressionIterator::iterate_child_expr(*expr, check_aggregate_expr);
+    return parse_result;
   };
 
-  RC rc = ExpressionIterator::iterate_child_expr(expression, check_aggregate_expr);
+  RC parse_result = ExpressionIterator::iterate_child_expr(expression, check_aggregate_expr);
 
-  return rc;
+  return parse_result;
 }
 
 // 绑定聚合表达式
@@ -494,7 +495,7 @@ RC ExpressionBinder::bind_aggregate_expression(
     return RC::SUCCESS;
   }
 
-  RC rc = RC::SUCCESS;
+  RC parse_result = RC::SUCCESS;
 
   auto          unbound_aggregate_expr = static_cast<UnboundAggregateExpr *>(expr.get());
   AggregateType aggregate_type         = unbound_aggregate_expr->aggregate_type();
@@ -508,9 +509,9 @@ RC ExpressionBinder::bind_aggregate_expression(
     ValueExpr *value_expr = new ValueExpr(Value(1));
     child_expr.reset(value_expr);
   } else {
-    rc = bind_expression(child_expr, child_bound_expressions);
-    if (OB_FAIL(rc)) {
-      return rc;
+    parse_result = bind_expression(child_expr, child_bound_expressions);
+    if (OB_FAIL(parse_result)) {
+      return parse_result;
     }
 
     if (child_bound_expressions.size() != 1) {
@@ -527,9 +528,9 @@ RC ExpressionBinder::bind_aggregate_expression(
   aggregate_expr->set_name(unbound_aggregate_expr->name());
   aggregate_expr->set_alias(unbound_aggregate_expr->alias());
   // 检查聚合表达式是否合法
-  rc = check_aggregate_expression(*aggregate_expr);
-  if (OB_FAIL(rc)) {
-    return rc;
+  parse_result = check_aggregate_expression(*aggregate_expr);
+  if (OB_FAIL(parse_result)) {
+    return parse_result;
   }
 
   bound_expressions.emplace_back(std::move(aggregate_expr));
@@ -550,9 +551,9 @@ RC ExpressionBinder::bind_like_expression(
   unique_ptr<Expression>        &sExpr = like_expr->sExpr();
   unique_ptr<Expression>        &pExpr = like_expr->pExpr();
 
-  RC rc = bind_expression(sExpr, child_bound_expressions);
-  if (OB_FAIL(rc)) {
-    return rc;
+  RC parse_result = bind_expression(sExpr, child_bound_expressions);
+  if (OB_FAIL(parse_result)) {
+    return parse_result;
   }
 
   if (child_bound_expressions.size() != 1) {
@@ -566,9 +567,9 @@ RC ExpressionBinder::bind_like_expression(
   }
 
   child_bound_expressions.clear();
-  rc = bind_expression(pExpr, child_bound_expressions);
-  if (OB_FAIL(rc)) {
-    return rc;
+  parse_result = bind_expression(pExpr, child_bound_expressions);
+  if (OB_FAIL(parse_result)) {
+    return parse_result;
   }
 
   if (child_bound_expressions.size() != 1) {
@@ -598,9 +599,9 @@ RC ExpressionBinder::bind_vector_distance_expression(
   unique_ptr<Expression>        &left  = vde->left();
   unique_ptr<Expression>        &right = vde->right();
 
-  RC rc = bind_expression(left, child_bound_expressions);
-  if (OB_FAIL(rc)) {
-    return rc;
+  RC parse_result = bind_expression(left, child_bound_expressions);
+  if (OB_FAIL(parse_result)) {
+    return parse_result;
   }
 
   if (child_bound_expressions.size() != 1) {
@@ -614,9 +615,9 @@ RC ExpressionBinder::bind_vector_distance_expression(
   }
 
   child_bound_expressions.clear();
-  rc = bind_expression(right, child_bound_expressions);
-  if (OB_FAIL(rc)) {
-    return rc;
+  parse_result = bind_expression(right, child_bound_expressions);
+  if (OB_FAIL(parse_result)) {
+    return parse_result;
   }
 
   if (child_bound_expressions.size() != 1) {
@@ -652,11 +653,11 @@ RC ExpressionBinder::bind_is_expression(
     return RC::INVALID_ARGUMENT;
   }
 
-  RC rc = RC::SUCCESS;
+  RC parse_result = RC::SUCCESS;
 
-  rc = bind_expression(left, child_bound_expressions);
-  if (OB_FAIL(rc)) {
-    return rc;
+  parse_result = bind_expression(left, child_bound_expressions);
+  if (OB_FAIL(parse_result)) {
+    return parse_result;
   }
 
   if (child_bound_expressions.size() != 1) {
@@ -670,9 +671,9 @@ RC ExpressionBinder::bind_is_expression(
   }
 
   child_bound_expressions.clear();
-  rc = bind_expression(right, child_bound_expressions);
-  if (OB_FAIL(rc)) {
-    return rc;
+  parse_result = bind_expression(right, child_bound_expressions);
+  if (OB_FAIL(parse_result)) {
+    return parse_result;
   }
 
   if (child_bound_expressions.size() != 1) {

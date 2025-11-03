@@ -17,7 +17,7 @@ See the Mulan PSL v2 for more details. */
 #include <memory>
 #include <vector>
 
-#include "sql/expr/expression.h"
+#include "sql/expr/expr.h"
 #include "sql/operator/logical_operator.h"
 
 /**
@@ -34,7 +34,7 @@ public:
 
   LogicalOperatorType type() const override { return LogicalOperatorType::ORDER_BY; }
 
-  std::vector<std::unique_ptr<Expression>>       &expressions() { return expressions_; }
+  std::vector<std::unique_ptr<Expression>>       &expressions() { return expr_list_; }
   std::vector<bool> &order_by_descs() { return order_by_descs_; }
 
 private:

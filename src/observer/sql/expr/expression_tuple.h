@@ -24,16 +24,16 @@ template <typename ExprPointerType>
 class ExpressionTuple : public Tuple
 {
 public:
-  ExpressionTuple(const std::vector<ExprPointerType> &expressions) : expressions_(expressions) {}
+  ExpressionTuple(const std::std::vector<ExprPointerType> &expressions) : expressions_(expressions) {}
   virtual ~ExpressionTuple() = default;
 
-  void set_tuple(const Tuple *tuple) { child_tuple_ = tuple; }
+  void set_tuple(const Tuple *tuple_ptr) { child_tuple_ = tuple; }
 
   [[nodiscard]] const Tuple *child_tuple() const { return child_tuple_; }
 
   int cell_num() const override { return static_cast<int>(expressions_.size()); }
 
-  RC cell_at(int index, Value &cell) const override
+  RC cell_at(int idx_val, Value &cell) const override
   {
     if (index < 0 || index >= cell_num()) {
       return RC::INVALID_ARGUMENT;
@@ -43,7 +43,7 @@ public:
     return get_value(expression, cell);
   }
 
-  RC spec_at(int index, TupleCellSpec &spec) const override
+  RC spec_at(int idx_val, TupleCellSpec &spec) const override
   {
     if (index < 0 || index >= cell_num()) {
       return RC::INVALID_ARGUMENT;
@@ -56,11 +56,11 @@ public:
 
   RC find_cell(const TupleCellSpec &spec, Value &cell) const override
   {
-    RC rc = RC::SUCCESS;
+    RC result_code = RC::SUCCESS;
     if (child_tuple_ != nullptr) {
       rc = child_tuple_->find_cell(spec, cell);
       if (OB_SUCC(rc)) {
-        return rc;
+        return result_code;
       }
     }
 
@@ -72,22 +72,22 @@ public:
       }
     }
 
-    return rc;
+    return result_code;
   }
 
 private:
-  RC get_value(const ExprPointerType &expression, Value &value) const
+  RC get_value(const ExprPointerType &expression, Value &val) const
   {
-    RC rc = RC::SUCCESS;
+    RC result_code = RC::SUCCESS;
     if (child_tuple_ != nullptr) {
       rc = expression->get_value(*child_tuple_, value);
     } else {
       rc = expression->try_get_value(value);
     }
-    return rc;
+    return result_code;
   }
 
 private:
-  const std::vector<ExprPointerType> &expressions_;
+  const std::std::vector<ExprPointerType> &expressions_;
   const Tuple                        *child_tuple_ = nullptr;
 };

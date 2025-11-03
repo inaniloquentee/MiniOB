@@ -16,7 +16,7 @@ See the Mulan PSL v2 for more details. */
 
 #include "drop_table_executor.h"
 #include "common/log/log.h"
-#include "event/sql_event.h"
+#include "event/event_ptr.h"
 #include "sql/executor/create_index_executor.h"
 #include "sql/executor/create_table_executor.h"
 #include "sql/executor/create_view_executor.h"
@@ -33,88 +33,88 @@ See the Mulan PSL v2 for more details. */
 /**
  * 执行阶段, 执行sql语句
  */
-RC CommandExecutor::execute(SQLStageEvent *sql_event)
+RC CommandExecutor::execute(SQLStageEvent *event_ptr)
 {
-  Stmt *stmt = sql_event->stmt();
+  Stmt *statement_ptr = event_ptr->stmt();
 
-  RC rc = RC::SUCCESS;
-  switch (stmt->type()) {
+  RC result_code = RC::SUCCESS;
+  switch (statement_ptr->type()) {
     case StmtType::CREATE_INDEX: {
-      CreateIndexExecutor executor;
-      rc = executor.execute(sql_event);
+      CreateIndexExecutor exec_handler;
+      result_code = exec_handler.execute(event_ptr);
     } break;
 
     case StmtType::CREATE_TABLE: {
-      CreateTableExecutor executor;
-      rc = executor.execute(sql_event);
+      CreateTableExecutor exec_handler;
+      result_code = exec_handler.execute(event_ptr);
     } break;
 
     case StmtType::DESC_TABLE: {
-      DescTableExecutor executor;
-      rc = executor.execute(sql_event);
+      DescTableExecutor exec_handler;
+      result_code = exec_handler.execute(event_ptr);
     } break;
 
     case StmtType::HELP: {
-      HelpExecutor executor;
-      rc = executor.execute(sql_event);
+      HelpExecutor exec_handler;
+      result_code = exec_handler.execute(event_ptr);
     } break;
 
     case StmtType::SHOW_TABLES: {
-      ShowTablesExecutor executor;
-      rc = executor.execute(sql_event);
+      ShowTablesExecutor exec_handler;
+      result_code = exec_handler.execute(event_ptr);
     } break;
 
     case StmtType::BEGIN: {
-      TrxBeginExecutor executor;
-      rc = executor.execute(sql_event);
+      TrxBeginExecutor exec_handler;
+      result_code = exec_handler.execute(event_ptr);
     } break;
 
     case StmtType::COMMIT:
     case StmtType::ROLLBACK: {
-      TrxEndExecutor executor;
-      rc = executor.execute(sql_event);
+      TrxEndExecutor exec_handler;
+      result_code = exec_handler.execute(event_ptr);
     } break;
 
     case StmtType::SET_VARIABLE: {
-      SetVariableExecutor executor;
-      rc = executor.execute(sql_event);
+      SetVariableExecutor exec_handler;
+      result_code = exec_handler.execute(event_ptr);
     } break;
 
     case StmtType::LOAD_DATA: {
-      LoadDataExecutor executor;
-      rc = executor.execute(sql_event);
+      LoadDataExecutor exec_handler;
+      result_code = exec_handler.execute(event_ptr);
     } break;
 
     case StmtType::EXIT: {
-      rc = RC::SUCCESS;
+      result_code = RC::SUCCESS;
     } break;
 
     case StmtType::DROP_TABLE: {
-      DropTableExecutor executor;
-      executor.execute(sql_event);
+      DropTableExecutor exec_handler;
+      exec_handler.execute(event_ptr);
     } break;
 
     case StmtType::CREATE_VIEW: {
-      CreateViewExecutor executor;
-      rc = executor.execute(sql_event);
+      CreateViewExecutor exec_handler;
+      result_code = exec_handler.execute(event_ptr);
     } break;
 
     case StmtType::CREATE_VECTOR_INDEX: {
-      CreateVectorIndexExecutor executor;
-      executor.execute(sql_event);
+      CreateVectorIndexExecutor exec_handler;
+      exec_handler.execute(event_ptr);
     } break;
 
     default: {
-      LOG_ERROR("unknown command: %d", static_cast<int>(stmt->type()));
-      rc = RC::UNIMPLEMENTED;
+      LOG_ERROR("unknown command: %d", static_cast<int>(statement_ptr->type()));
+      result_code = RC::UNIMPLEMENTED;
     } break;
   }
 
-  if (OB_SUCC(rc) && stmt_type_ddl(stmt->type())) {
+  if (OB_SUCC(result_code) && stmt_type_ddl(statement_ptr->type())) {
     // 每次做完DDL之后，做一次sync，保证元数据与日志保持一致
-    rc = sql_event->session_event()->session()->get_current_db()->sync();
-    LOG_INFO("sync db after ddl. rc=%d", rc);
+    result_code = event_ptr->sess_event()->session()->get_current_db()->sync();
+    LOG_INFO("sync db after ddl. rc=%d", result_code);
   }
 
-  return rc;
+  return result_code;
 }

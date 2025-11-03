@@ -13,113 +13,115 @@ See the Mulan PSL v2 for more details. */
 //
 
 #include "sql/operator/explain_physical_operator.h"
-#include "common/log/log.h"
 #include <sstream>
+#include "common/log/log.h"
 
 using namespace std;
 
 RC ExplainPhysicalOperator::open(Trx *)
 {
-  ASSERT(children_.size() == 1, "explain must has 1 child");
+  ASSERT(children_.size() == 1, "explain must has 1 child_operator");
   return RC::SUCCESS;
 }
 
-RC ExplainPhysicalOperator::close() { return RC::SUCCESS; }
+RC ExplainPhysicalOperator::close() { 
+  return RC::SUCCESS; 
+}
 
-void ExplainPhysicalOperator::generate_physical_plan()
+void ExplainPhysicalOperator::construct_execution_plan()
 {
-  stringstream ss;
-  ss << "OPERATOR(NAME)\n";
+  stringstream output;
+  output << "OPERATOR(NAME)\n";
 
-  int               level = 0;
-  std::vector<bool> ends;
-  ends.push_back(true);
-  const auto children_size = static_cast<int>(children_.size());
-  for (int i = 0; i < children_size - 1; i++) {
-    to_string(ss, children_[i].get(), level, false /*last_child*/, ends);
+  int               depth = 0;
+  std::vector<bool> termination_flags;
+  termination_flags.push_back(true);
+  const auto child_count = static_cast<int>(children_.size());
+  for (int pos = 0; pos < child_count - 1; pos++) {
+    build_plan_string(output, children_[pos].get(), depth, false /*is_last*/, termination_flags);
   }
-  if (children_size > 0) {
-    to_string(ss, children_[children_size - 1].get(), level, true /*last_child*/, ends);
+  if (child_count > 0) {
+    build_plan_string(output, children_[child_count - 1].get(), depth, true /*is_last*/, termination_flags);
   }
 
-  physical_plan_ = ss.str();
+  plan_description_ = output.str();
 }
 
 RC ExplainPhysicalOperator::next()
 {
-  if (!physical_plan_.empty()) {
+  if (!plan_description_.empty()) {
     return RC::RECORD_EOF;
   }
-  generate_physical_plan();
+  construct_execution_plan();
 
-  vector<Value> cells;
-  Value         cell(physical_plan_.c_str());
-  cells.emplace_back(cell);
-  tuple_.set_cells(cells);
+  vector<Value> value_list;
+  Value         plan_value(plan_description_.c_str());
+  value_list.emplace_back(plan_value);
+  result_tuple_.set_cells(value_list);
   return RC::SUCCESS;
 }
 
 RC ExplainPhysicalOperator::next(Chunk &chunk)
 {
-  if (!physical_plan_.empty()) {
+  if (!plan_description_.empty()) {
     return RC::RECORD_EOF;
   }
-  generate_physical_plan();
+  construct_execution_plan();
 
-  Value         cell(physical_plan_.c_str());
-  auto column = make_unique<Column>();
-  column->init(cell);
-  chunk.add_column(std::move(column), 0);
+  Value plan_value(plan_description_.c_str());
+  auto col = make_unique<Column>();
+  col->init(plan_value);
+  chunk.add_column(std::move(col), 0);
   return RC::SUCCESS;
 }
 
-Tuple *ExplainPhysicalOperator::current_tuple() { return &tuple_; }
+Tuple *ExplainPhysicalOperator::current_tuple() { 
+  return &result_tuple_; 
+}
 
-/**
- * 递归打印某个算子
- * @param os 结果输出到这里
- * @param oper 将要打印的算子
- * @param level 当前算子在第几层
- * @param last_child 当前算子是否是当前兄弟节点中最后一个节点
- * @param ends 表示当前某个层级上的算子，是否已经没有其它的节点，以判断使用什么打印符号
- */
-void ExplainPhysicalOperator::to_string(
-    std::ostream &os, PhysicalOperator *oper, int level, bool last_child, std::vector<bool> &ends)
+// Recursively builds string representation of operator tree
+// @param output_stream - stream to write output
+// @param op - operator to print
+// @param depth_level - current depth in tree
+// @param is_last - whether this is the last sibling
+// @param level_ends - tracks which levels have ended for formatting
+void ExplainPhysicalOperator::build_plan_string(
+    std::ostream &output_stream, PhysicalOperator *op, int depth_level, bool is_last, std::vector<bool> &level_ends)
 {
-  for (int i = 0; i < level - 1; i++) {
-    if (ends[i]) {
-      os << "  ";
+  for (int position = 0; position < depth_level - 1; position++) {
+    if (level_ends[position]) {
+      output_stream << "  ";
     } else {
-      os << "│ ";
+      output_stream << "│ ";
     }
   }
-  if (level > 0) {
-    if (last_child) {
-      os << "└─";
-      ends[level - 1] = true;
+  if (depth_level > 0) {
+    if (is_last) {
+      output_stream << "└─";
+      level_ends[depth_level - 1] = true;
     } else {
-      os << "├─";
+      output_stream << "├─";
     }
   }
 
-  os << oper->name();
-  std::string param = oper->param();
-  if (!param.empty()) {
-    os << "(" << param << ")";
+  output_stream << op->name();
+  std::string param_str = op->param();
+  if (!param_str.empty()) {
+    output_stream << "(" << param_str << ")";
   }
-  os << '\n';
+  output_stream << '\n';
 
-  if (static_cast<int>(ends.size()) < level + 2) {
-    ends.resize(level + 2);
+  if (static_cast<int>(level_ends.size()) < depth_level + 2) {
+    level_ends.resize(depth_level + 2);
   }
-  ends[level + 1] = false;
+  level_ends[depth_level + 1] = false;
 
-  vector<std::unique_ptr<PhysicalOperator>> &children = oper->children();
-  const auto                                 size     = static_cast<int>(children.size());
-  for (auto i = 0; i < size - 1; i++) {
-    to_string(os, children[i].get(), level + 1, false /*last_child*/, ends);
+  vector<std::unique_ptr<PhysicalOperator>> &child_ops = op->children();
+  const auto                                 count     = static_cast<int>(child_ops.size());
+  for (auto index_val = 0; index_val < count - 1; index_val++) {
+    build_plan_string(output_stream, child_ops[index_val].get(), depth_level + 1, false /*is_last*/, level_ends);
   }
-  if (size > 0) {
-    to_string(os, children[size - 1].get(), level + 1, true /*last_child*/, ends);
+  if (count > 0) {
+    build_plan_string(output_stream, child_ops[count - 1].get(), depth_level + 1, true /*is_last*/, level_ends);
   }
 }

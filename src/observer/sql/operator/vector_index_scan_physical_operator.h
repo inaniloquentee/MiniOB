@@ -11,7 +11,7 @@
 class VectorIndexScanPhysicalOperator : public PhysicalOperator
 {
 public:
-  VectorIndexScanPhysicalOperator(Table *table, VectorIndex *vector_index, const Value &query_value, int limit);
+  VectorIndexScanPhysicalOperator(Table *table_pointer, VectorIndex *vector_index, const Value &query_value, int limit);
 
   virtual ~VectorIndexScanPhysicalOperator() = default;
 
@@ -31,7 +31,7 @@ private:
   VectorIndex               *vector_index_   = nullptr;
   RecordFileHandler         *record_handler_ = nullptr;
   Record                     current_record_;
-  RowTuple                   tuple_;
+  RowTuple                   tuple_data_;
   std::vector<float>         query_vector_;
   std::vector<RID>           result;
   std::vector<RID>::iterator result_iterator_;

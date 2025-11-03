@@ -4,6 +4,10 @@ You can use this software according to the terms and conditions of the Mulan PSL
 You may obtain a copy of Mulan PSL v2 at:
          http://license.coscl.org.cn/MulanPSL2
 THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+
+#include "common/result_status.h"
+#include <memory>
+
 EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
 MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
 See the Mulan PSL v2 for more details. */
@@ -14,9 +18,7 @@ See the Mulan PSL v2 for more details. */
 
 #pragma once
 
-#include <memory>
 
-#include "common/rc.h"
 
 class LogicalOperator;
 class Expression;
@@ -30,7 +32,7 @@ class RewriteRule
 public:
   virtual ~RewriteRule() = default;
 
-  virtual RC rewrite(std::unique_ptr<LogicalOperator> &oper, bool &change_made) = 0;
+  virtual RC rewrite(std::unique_ptr<LogicalOperator> &operator_node, bool &change_made) = 0;
 };
 
 /**
@@ -42,5 +44,5 @@ class ExpressionRewriteRule
 public:
   virtual ~ExpressionRewriteRule() = default;
 
-  virtual RC rewrite(std::unique_ptr<Expression> &expr, bool &change_made) = 0;
+  virtual RC rewrite(std::unique_ptr<Expression> &expression_obj, bool &change_made) = 0;
 };

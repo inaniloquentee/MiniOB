@@ -16,17 +16,16 @@ See the Mulan PSL v2 for more details. */
 
 #include "sql/operator/physical_operator.h"
 
-/**
- * @brief Explain物理算子
- * @ingroup PhysicalOperator
- */
+// Physical operator for explaining query execution plans
 class ExplainPhysicalOperator : public PhysicalOperator
 {
 public:
   ExplainPhysicalOperator()          = default;
   virtual ~ExplainPhysicalOperator() = default;
 
-  PhysicalOperatorType type() const override { return PhysicalOperatorType::EXPLAIN; }
+  PhysicalOperatorType type() const override { 
+    return PhysicalOperatorType::EXPLAIN; 
+  }
 
   RC     open(Trx *trx) override;
   RC     next() override;
@@ -41,11 +40,12 @@ public:
   }
 
 private:
-  void to_string(std::ostream &os, PhysicalOperator *oper, int level, bool last_child, std::vector<bool> &ends);
+  void build_plan_string(std::ostream &output_stream, PhysicalOperator *op, int depth_level, 
+                         bool is_last, std::vector<bool> &level_ends);
 
-  void generate_physical_plan();
+  void construct_execution_plan();
 
 private:
-  std::string    physical_plan_;
-  ValueListTuple tuple_;
+  std::string    plan_description_;
+  ValueListTuple result_tuple_;
 };

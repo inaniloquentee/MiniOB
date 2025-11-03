@@ -32,54 +32,54 @@ RC OrderByPhysicalOperator::open(Trx *trx)
     return RC::SUCCESS;
   }
 
-  PhysicalOperator *child = children_[0].get();
+  PhysicalOperator *child_op = children_[0].get();
 
   if (outer_tuple != nullptr) {
     LOG_DEBUG("msg from order_by_phy_oper: we are in subquery");
-    child->set_outer_tuple(outer_tuple);
+    child_op->set_outer_tuple(outer_tuple);
   }
 
-  RC                rc    = child->open(trx);
-  if (rc != RC::SUCCESS) {
-    LOG_WARN("failed to open child operator: %s", strrc(rc));
-    return rc;
+  RC                status_code    = child_op->open(trx);
+  if (status_code != RC::SUCCESS) {
+    LOG_WARN("failed to open child_operator operator: %s", strrc(operation_result));
+    return operation_result;
   }
 
-  // while (child->next() == RC::SUCCESS) {
-  // 不屏蔽下层算子传回来的 rc
-  while ((rc = child->next()) == RC::SUCCESS) {
+  // while (child_op->next() == RC::SUCCESS) {
+  // 不屏蔽下层算子传回来的 status_code
+  while ((status_code = child_op->next()) == RC::SUCCESS) {
     ValueListTuple tuple;
-    ValueListTuple::make(*child->current_tuple(), tuple);
+    ValueListTuple::make(*child_op->current_tuple(), tuple);
     tuples_.push_back(std::make_unique<ValueListTuple>(tuple));
   }
 
-  if (rc != RC::RECORD_EOF) {
-    LOG_WARN("ORDER-BY: failed to get next tuple. rc=%s", strrc(rc));
-    return rc;
+  if (status_code != RC::RECORD_EOF) {
+    LOG_WARN("ORDER-BY: failed to get next tuple. status_code=%s", strrc(operation_result));
+    return operation_result;
   }
 
   // 由于 null 在排序中被当成最小值，所以需要对 null 值进行特殊处理
   std::sort(tuples_.begin(), tuples_.end(), [this](const std::unique_ptr<ValueListTuple> &left, const std::unique_ptr<ValueListTuple> &right) {
-    for (size_t i = 0; i < order_by_exprs_.size(); i++) {
+    for (size_t index_val = 0; i < order_by_exprs_.size(); index_val++) {
       Value left_value;
-      order_by_exprs_[i]->get_value(*left, left_value);
+      order_by_exprs_[index_val]->get_value(*left, left_value);
       Value right_value;
-      order_by_exprs_[i]->get_value(*right, right_value);
+      order_by_exprs_[index_val]->get_value(*right, right_value);
       // 如果 left 和 right 都是 null，则认为它们相等
       if (left_value.is_null() && right_value.is_null()) {
         continue;
       }
       // 如果 left 是 null，则认为它小于 right
       if (left_value.is_null()) {
-        return order_by_descs_[i] ? false : true;
+        return order_by_descs_[index_val] ? false : true;
       }
       // 如果 right 是 null，则认为它大于 left
       if (right_value.is_null()) {
-        return order_by_descs_[i] ? true : false;
+        return order_by_descs_[index_val] ? true : false;
       }
       // 如果 left 和 right 都不为 null，则比较它们的值
       if (left_value.compare(right_value) != 0) {
-        return order_by_descs_[i] ? left_value.compare(right_value) > 0 : left_value.compare(right_value) < 0;
+        return order_by_descs_[index_val] ? left_value.compare(right_value) > 0 : left_value.compare(right_value) < 0;
       }
     }
     return false;
@@ -113,8 +113,8 @@ Tuple *OrderByPhysicalOperator::current_tuple()
 
 RC OrderByPhysicalOperator::tuple_schema(TupleSchema &schema) const
 {
-  for (const unique_ptr<Expression> &expression : order_by_exprs_) {
-    schema.append_cell(expression->name());
+  for (const unique_ptr<Expression> &expr : order_by_exprs_) {
+    schema.append_cell(expr->name());
   }
   return RC::SUCCESS;
 }

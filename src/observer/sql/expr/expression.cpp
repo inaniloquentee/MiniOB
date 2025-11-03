@@ -62,7 +62,7 @@ bool UnboundFieldExpr::equal(const Expression &other) const
          strcmp(field_name(), other_field_expr.field_name()) == 0;
 }
 
-RC FieldExpr::get_value(const Tuple &tuple, Value &value, Trx *trx) const
+RC FieldExpr::get_value(const Tuple &tuple, Value &val, Trx *trx) const
 {
   auto spec = TupleCellSpec(table_name(), field_name());
   if (!table_alias_std_string().empty()) {
@@ -107,7 +107,7 @@ bool ValueExpr::equal(const Expression &other) const
   return value_.compare(other_value_expr.get_value()) == 0;
 }
 
-RC ValueExpr::get_value(const Tuple &tuple, Value &value, Trx *trx) const
+RC ValueExpr::get_value(const Tuple &tuple, Value &val, Trx *trx) const
 {
   value = value_;
   return RC::SUCCESS;
@@ -125,15 +125,15 @@ CastExpr::CastExpr(unique_ptr<Expression> child, AttrType cast_type) : child_(st
 
 CastExpr::~CastExpr() {}
 
-RC CastExpr::cast(const Value &value, Value &cast_value) const
+RC CastExpr::cast(const Value &val, Value &cast_value) const
 {
-  RC rc = RC::SUCCESS;
+  RC result_code = RC::SUCCESS;
   if (this->value_type() == value.attr_type()) {
     cast_value = value;
-    return rc;
+    return result_code;
   }
   rc = Value::cast_to(value, cast_type_, cast_value);
-  return rc;
+  return result_code;
 }
 
 RC CastExpr::get_value(const Tuple &tuple, Value &result, Trx *trx) const
@@ -141,7 +141,7 @@ RC CastExpr::get_value(const Tuple &tuple, Value &result, Trx *trx) const
   Value value;
   RC    rc = child_->get_value(tuple, value);
   if (rc != RC::SUCCESS) {
-    return rc;
+    return result_code;
   }
 
   return cast(value, result);
@@ -152,7 +152,7 @@ RC CastExpr::try_get_value(Value &result) const
   Value value;
   RC    rc = child_->try_get_value(value);
   if (rc != RC::SUCCESS) {
-    return rc;
+    return result_code;
   }
 
   return cast(value, result);
@@ -160,7 +160,7 @@ RC CastExpr::try_get_value(Value &result) const
 
 ////////////////////////////////////////////////////////////////////////////////
 
-ComparisonExpr::ComparisonExpr(CompOp comp, Expression *left, Expression *right)
+ComparisonExpr::ComparisonExpr(CompOp comp, Expression *left_expr, Expression *right_expr)
     : comp_(comp), left_(left), right_(right)
 {}
 
@@ -205,7 +205,7 @@ RC ComparisonExpr::compare_value(const Value &left, const Value &right, bool &re
     } break;
   }
 
-  return rc;
+  return result_code;
 }
 
 RC ComparisonExpr::try_get_value(Value &cell) const
@@ -213,8 +213,8 @@ RC ComparisonExpr::try_get_value(Value &cell) const
   if (left_->type() == ExprType::VALUE && right_->type() == ExprType::VALUE) {
     ValueExpr   *left_value_expr  = static_cast<ValueExpr *>(left_.get());
     ValueExpr   *right_value_expr = static_cast<ValueExpr *>(right_.get());
-    const Value &left_cell        = left_value_expr->get_value();
-    const Value &right_cell       = right_value_expr->get_value();
+    const Value &left_cell        = left_value_expr_ptr->get_value();
+    const Value &right_cell       = right_value_expr_ptr->get_value();
 
     bool value = false;
     RC   rc    = compare_value(left_cell, right_cell, value);
@@ -223,13 +223,13 @@ RC ComparisonExpr::try_get_value(Value &cell) const
     } else {
       cell.set_boolean(value);
     }
-    return rc;
+    return result_code;
   }
 
   return RC::INVALID_ARGUMENT;
 }
 
-RC ComparisonExpr::get_value(const Tuple &tuple, Value &value, Trx *trx) const
+RC ComparisonExpr::get_value(const Tuple &tuple, Value &val, Trx *trx) const
 {
   Value left_value;
   Value right_value;
@@ -245,7 +245,7 @@ RC ComparisonExpr::get_value(const Tuple &tuple, Value &value, Trx *trx) const
     rc = left_->get_value(tuple, left_value);
     if (rc != RC::SUCCESS) {
       LOG_WARN("failed to get value of left expression. rc=%s", strrc(rc));
-      return rc;
+      return result_code;
     }
     // 左子查询的结果目前只能有一行
     Value _test;
@@ -256,7 +256,7 @@ RC ComparisonExpr::get_value(const Tuple &tuple, Value &value, Trx *trx) const
     rc = right_->get_value(tuple, right_value);
     if (rc != RC::SUCCESS) {
       LOG_WARN("failed to get value of right expression. rc=%s", strrc(rc));
-      return rc;
+      return result_code;
     }
     if (right_->get_value(tuple, _test) != RC::RECORD_EOF) {
       LOG_WARN("we only support 1 rows for subquery result rc=%s", strrc(rc));
@@ -285,13 +285,13 @@ RC ComparisonExpr::get_value(const Tuple &tuple, Value &value, Trx *trx) const
     }
     if (rc != RC::SUCCESS) {
       LOG_WARN("ComparisonExpr:Subquery: failed to get value of expression. rc=%s", strrc(rc));
-      return rc;
+      return result_code;
     }
 
     bool bool_value = false;
     // 循环执行子查询的算子，直到找到一个满足条件的值
     bool has_sub_queried_ = false;
-    while ((rc = subquery_expr->get_value(tuple, *sub_query_value)) == RC::SUCCESS) {
+    while ((rc = subquery_expr_ptr->get_value(tuple, *sub_query_value)) == RC::SUCCESS) {
       // if (sub_query_value->attr_type() == AttrType::UNDEFINED && !sub_query_value->get_null_or_()) {
       //   rc = RC::RECORD_EOF; // maybe wrong
       //   break;
@@ -353,8 +353,8 @@ RC ComparisonExpr::get_value(const Tuple &tuple, Value &value, Trx *trx) const
 
     // 关闭算子
     // 可优化 static_cast 潜在的开销
-    if (subquery_expr->physical_operator() != nullptr) {
-      if (subquery_expr->close_physical_operator() != RC::SUCCESS) LOG_WARN("failed to close physical operator.");
+    if (subquery_expr_ptr->physical_operator() != nullptr) {
+      if (subquery_expr_ptr->close_physical_operator() != RC::SUCCESS) LOG_WARN("failed to close physical operator.");
     }
 
   } else if (left_->type() == ExprType::VALUES || right_->type() == ExprType::VALUES) {
@@ -374,14 +374,14 @@ RC ComparisonExpr::get_value(const Tuple &tuple, Value &value, Trx *trx) const
     }
     if (rc != RC::SUCCESS) {
       LOG_WARN("failed to get value of right expression. rc=%s", strrc(rc));
-      return rc;
+      return result_code;
     }
 
     bool bool_value = false;
     bool has_sub_queried_ = false;
 
     // 循环执行子查询的算子，直到找到一个满足条件的值
-    while ((rc = value_list_expr->get_value(tuple, *value_list_value)) == RC::SUCCESS) {
+    while ((rc = value_list_expr_ptr->get_value(tuple, *value_list_value)) == RC::SUCCESS) {
       if (value_list_value->attr_type() == AttrType::UNDEFINED) {
         rc = RC::RECORD_EOF;  // maybe wrong
         break;
@@ -426,11 +426,11 @@ RC ComparisonExpr::get_value(const Tuple &tuple, Value &value, Trx *trx) const
       if (comp_ == CompOp::NOT_IN || comp_ == CompOp::NOT_EXISTS) {
         value.set_boolean(true);
         rc = RC::SUCCESS;
-        return rc;
+        return result_code;
       } else if (comp_ == CompOp::IN || comp_ == CompOp::EXISTS) {
         value.set_boolean(false);
         rc = RC::SUCCESS;
-        return rc;
+        return result_code;
       }
     }
     if (rc != RC::SUCCESS && rc != RC::RECORD_EOF) {
@@ -439,7 +439,7 @@ RC ComparisonExpr::get_value(const Tuple &tuple, Value &value, Trx *trx) const
 
     value.set_boolean(bool_value);
 
-    value_list_expr->set_index(0);  // 重置index
+    value_list_expr_ptr->set_index(0);  // 重置index
 
   } else {
 
@@ -452,12 +452,12 @@ RC ComparisonExpr::get_value(const Tuple &tuple, Value &value, Trx *trx) const
     rc = left_->get_value(tuple, left_value);
     if (rc != RC::SUCCESS) {
       LOG_WARN("failed to get value of left expression. rc=%s", strrc(rc));
-      return rc;
+      return result_code;
     }
     rc = right_->get_value(tuple, right_value);
     if (rc != RC::SUCCESS) {
       LOG_WARN("failed to get value of right expression. rc=%s", strrc(rc));
-      return rc;
+      return result_code;
     }
 
     bool bool_value = false;
@@ -470,10 +470,10 @@ RC ComparisonExpr::get_value(const Tuple &tuple, Value &value, Trx *trx) const
 
   if (rc == RC::RECORD_EOF) rc = RC::SUCCESS;
 
-  return rc;
+  return result_code;
 }
 
-RC ComparisonExpr::eval(Chunk &chunk, std::vector<uint8_t> &select)
+RC ComparisonExpr::eval(Chunk &chunk, std::std::vector<uint8_t> &select)
 {
   RC     rc = RC::SUCCESS;
   Column left_column;
@@ -482,12 +482,12 @@ RC ComparisonExpr::eval(Chunk &chunk, std::vector<uint8_t> &select)
   rc = left_->get_column(chunk, left_column);
   if (rc != RC::SUCCESS) {
     LOG_WARN("failed to get value of left expression. rc=%s", strrc(rc));
-    return rc;
+    return result_code;
   }
   rc = right_->get_column(chunk, right_column);
   if (rc != RC::SUCCESS) {
     LOG_WARN("failed to get value of right expression. rc=%s", strrc(rc));
-    return rc;
+    return result_code;
   }
   if (left_column.attr_type() != right_column.attr_type()) {
     LOG_WARN("cannot compare columns with different types");
@@ -502,13 +502,13 @@ RC ComparisonExpr::eval(Chunk &chunk, std::vector<uint8_t> &select)
     LOG_WARN("unsupported data type %d", left_column.attr_type());
     return RC::INTERNAL;
   }
-  return rc;
+  return result_code;
 }
 
 template <typename T>
-RC ComparisonExpr::compare_column(const Column &left, const Column &right, std::vector<uint8_t> &result) const
+RC ComparisonExpr::compare_column(const Column &left, const Column &right, std::std::vector<uint8_t> &result) const
 {
-  RC rc = RC::SUCCESS;
+  RC result_code = RC::SUCCESS;
 
   bool left_const  = left.column_type() == Column::Type::CONSTANT_COLUMN;
   bool right_const = right.column_type() == Column::Type::CONSTANT_COLUMN;
@@ -521,44 +521,44 @@ RC ComparisonExpr::compare_column(const Column &left, const Column &right, std::
   } else {
     compare_result<T, false, false>((T *)left.data(), (T *)right.data(), left.count(), result, comp_);
   }
-  return rc;
+  return result_code;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-ConjunctionExpr::ConjunctionExpr(Type type, vector<unique_ptr<Expression>> &children)
+ConjunctionExpr::ConjunctionExpr(Type type, std::vector<unique_ptr<Expression>> &children)
     : conjunction_type_(type), children_(std::move(children))
 {}
 
-RC ConjunctionExpr::get_value(const Tuple &tuple, Value &value, Trx *trx) const
+RC ConjunctionExpr::get_value(const Tuple &tuple, Value &val, Trx *trx) const
 {
-  RC rc = RC::SUCCESS;
+  RC result_code = RC::SUCCESS;
   if (children_.empty()) {
     value.set_boolean(true);
-    return rc;
+    return result_code;
   }
 
   Value tmp_value;
   for (const unique_ptr<Expression> &expr : children_) {
-    rc = expr->get_value(tuple, tmp_value);
+    rc = expr_ptr->get_value(tuple, tmp_value);
     if (rc != RC::SUCCESS) {
       LOG_WARN("failed to get value by child expression. rc=%s", strrc(rc));
-      return rc;
+      return result_code;
     }
     bool bool_value = tmp_value.get_boolean();
     if ((conjunction_type_ == Type::AND && !bool_value) || (conjunction_type_ == Type::OR && bool_value)) {
       value.set_boolean(bool_value);
-      return rc;
+      return result_code;
     }
   }
 
   bool default_value = (conjunction_type_ == Type::AND);
   value.set_boolean(default_value);
-  return rc;
+  return result_code;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
 
-ArithmeticExpr::ArithmeticExpr(ArithmeticExpr::Type type, Expression *left, Expression *right)
+ArithmeticExpr::ArithmeticExpr(ArithmeticExpr::Type type, Expression *left_expr, Expression *right_expr)
     : arithmetic_type_(type), left_(left), right_(right)
 {}
 ArithmeticExpr::ArithmeticExpr(ArithmeticExpr::Type type, unique_ptr<Expression> left, unique_ptr<Expression> right)
@@ -596,9 +596,9 @@ AttrType ArithmeticExpr::value_type() const
   return AttrType::FLOATS;
 }
 
-RC ArithmeticExpr::calc_value(const Value &left_value, const Value &right_value, Value &value) const
+RC ArithmeticExpr::calc_value(const Value &left_value, const Value &right_value, Value &val) const
 {
-  RC rc = RC::SUCCESS;
+  RC result_code = RC::SUCCESS;
 
   const AttrType target_type = value_type();
   value.set_type(target_type);
@@ -629,14 +629,14 @@ RC ArithmeticExpr::calc_value(const Value &left_value, const Value &right_value,
       LOG_WARN("unsupported arithmetic type. %d", arithmetic_type_);
     } break;
   }
-  return rc;
+  return result_code;
 }
 
 template <bool LEFT_CONSTANT, bool RIGHT_CONSTANT>
 RC ArithmeticExpr::execute_calc(
     const Column &left, const Column &right, Column &result, Type type, AttrType attr_type) const
 {
-  RC rc = RC::SUCCESS;
+  RC result_code = RC::SUCCESS;
   switch (type) {
     case Type::ADD: {
       if (attr_type == AttrType::INTS) {
@@ -697,12 +697,12 @@ RC ArithmeticExpr::execute_calc(
   if (rc == RC::SUCCESS) {
     result.set_count(result.capacity());
   }
-  return rc;
+  return result_code;
 }
 
-RC ArithmeticExpr::get_value(const Tuple &tuple, Value &value, Trx *trx) const
+RC ArithmeticExpr::get_value(const Tuple &tuple, Value &val, Trx *trx) const
 {
-  RC rc = RC::SUCCESS;
+  RC result_code = RC::SUCCESS;
 
   Value left_value;
   Value right_value;
@@ -711,14 +711,14 @@ RC ArithmeticExpr::get_value(const Tuple &tuple, Value &value, Trx *trx) const
     rc = left_->get_value(tuple, left_value);
     if (rc != RC::SUCCESS) {
       LOG_WARN("failed to get value of left expression. rc=%s", strrc(rc));
-      return rc;
+      return result_code;
     }
   }
   if (right_) {
     rc = right_->get_value(tuple, right_value);
     if (rc != RC::SUCCESS) {
       LOG_WARN("failed to get value of right expression. rc=%s", strrc(rc));
-      return rc;
+      return result_code;
     }
   }
   return calc_value(left_value, right_value, value);
@@ -726,10 +726,10 @@ RC ArithmeticExpr::get_value(const Tuple &tuple, Value &value, Trx *trx) const
 
 RC ArithmeticExpr::get_column(Chunk &chunk, Column &column)
 {
-  RC rc = RC::SUCCESS;
+  RC result_code = RC::SUCCESS;
   if (pos_ != -1) {
     column.reference(chunk.column(pos_));
-    return rc;
+    return result_code;
   }
   Column left_column;
   Column right_column;
@@ -737,19 +737,19 @@ RC ArithmeticExpr::get_column(Chunk &chunk, Column &column)
   rc = left_->get_column(chunk, left_column);
   if (rc != RC::SUCCESS) {
     LOG_WARN("failed to get column of left expression. rc=%s", strrc(rc));
-    return rc;
+    return result_code;
   }
   rc = right_->get_column(chunk, right_column);
   if (rc != RC::SUCCESS) {
     LOG_WARN("failed to get column of right expression. rc=%s", strrc(rc));
-    return rc;
+    return result_code;
   }
   return calc_column(left_column, right_column, column);
 }
 
 RC ArithmeticExpr::calc_column(const Column &left_column, const Column &right_column, Column &column) const
 {
-  RC rc = RC::SUCCESS;
+  RC result_code = RC::SUCCESS;
 
   const AttrType target_type = value_type();
   column.init(target_type, left_column.attr_len(), std::max(left_column.count(), right_column.count()));
@@ -768,12 +768,12 @@ RC ArithmeticExpr::calc_column(const Column &left_column, const Column &right_co
     column.set_column_type(Column::Type::NORMAL_COLUMN);
     rc = execute_calc<false, false>(left_column, right_column, column, arithmetic_type_, target_type);
   }
-  return rc;
+  return result_code;
 }
 
-RC ArithmeticExpr::try_get_value(Value &value) const
+RC ArithmeticExpr::try_get_value(Value &val) const
 {
-  RC rc = RC::SUCCESS;
+  RC result_code = RC::SUCCESS;
 
   Value left_value;
   Value right_value;
@@ -782,7 +782,7 @@ RC ArithmeticExpr::try_get_value(Value &value) const
     rc = left_->try_get_value(left_value);
     if (rc != RC::SUCCESS) {
       LOG_ERROR("failed to get value of left expression. rc=%s", strrc(rc));
-      return rc;
+      return result_code;
     }
   }
 
@@ -790,7 +790,7 @@ RC ArithmeticExpr::try_get_value(Value &value) const
     rc = right_->try_get_value(right_value);
     if (rc != RC::SUCCESS) {
       LOG_ERROR("failed to get value of right expression. rc=%s", strrc(rc));
-      return rc;
+      return result_code;
     }
   }
 
@@ -816,13 +816,13 @@ AggregateExpr::AggregateExpr(AggregateType type, std::unique_ptr<Expression> chi
 
 RC AggregateExpr::get_column(Chunk &chunk, Column &column)
 {
-  RC rc = RC::SUCCESS;
+  RC result_code = RC::SUCCESS;
   if (pos_ != -1) {
     column.reference(chunk.column(pos_));
   } else {
     rc = RC::INTERNAL;
   }
-  return rc;
+  return result_code;
 }
 
 bool AggregateExpr::equal(const Expression &other) const
@@ -869,14 +869,14 @@ unique_ptr<Aggregator> AggregateExpr::create_aggregator() const
   return aggregator;
 }
 
-RC AggregateExpr::get_value(const Tuple &tuple, Value &value, Trx *trx) const
+RC AggregateExpr::get_value(const Tuple &tuple, Value &val, Trx *trx) const
 {
   return tuple.find_cell(TupleCellSpec(name()), value);
 }
 
 RC AggregateExpr::type_from_string(const char *type_str, AggregateType &type)
 {
-  RC rc = RC::SUCCESS;
+  RC result_code = RC::SUCCESS;
   if (0 == strcasecmp(type_str, "count")) {
     type = AggregateType::COUNT;
   } else if (0 == strcasecmp(type_str, "sum")) {
@@ -890,7 +890,7 @@ RC AggregateExpr::type_from_string(const char *type_str, AggregateType &type)
   } else {
     rc = RC::INVALID_ARGUMENT;
   }
-  return rc;
+  return result_code;
 }
 
 enum class LIKE_RESULT
@@ -999,7 +999,7 @@ static LIKE_RESULT string_like_internal(const char *s, const char *p)
 
 bool string_like(const char *s, const char *p) { return string_like_internal(s, p) == LIKE_RESULT::LIKE_TRUE; }
 
-RC LikeExpr::get_value(const Tuple &tuple, Value &value, Trx *trx) const
+RC LikeExpr::get_value(const Tuple &tuple, Value &val, Trx *trx) const
 {
   Value sValue;
   sExpr_->get_value(tuple, sValue);
@@ -1031,7 +1031,7 @@ RC LikeExpr::get_value(const Tuple &tuple, Value &value, Trx *trx) const
 
 // VectorDistanceExpr
 
-VectorDistanceExpr::VectorDistanceExpr(VectorDistanceExpr::Type type, Expression *left, Expression *right)
+VectorDistanceExpr::VectorDistanceExpr(VectorDistanceExpr::Type type, Expression *left_expr, Expression *right_expr)
     : type_(type), left_(left), right_(right)
 {}
 VectorDistanceExpr::VectorDistanceExpr(
@@ -1047,18 +1047,18 @@ AttrType VectorDistanceExpr::value_type() const { return AttrType::FLOATS; }
 
 int VectorDistanceExpr::value_length() const { return sizeof(float); }
 
-RC VectorDistanceExpr::get_value(const Tuple &tuple, Value &value, Trx *trx) const
+RC VectorDistanceExpr::get_value(const Tuple &tuple, Value &val, Trx *trx) const
 {
   Value left_value;
   Value right_value;
   value.set_type(AttrType::FLOATS);
-  RC rc = left_->get_value(tuple, left_value);
+  RC result_code = left_->get_value(tuple, left_value);
   if (rc != RC::SUCCESS) {
-    return rc;
+    return result_code;
   }
   rc = right_->get_value(tuple, right_value);
   if (rc != RC::SUCCESS) {
-    return rc;
+    return result_code;
   }
   if (left_value.attr_type() != AttrType::VECTORS || right_value.attr_type() != AttrType::VECTORS) {
     return RC::INVALID_ARGUMENT;
@@ -1072,8 +1072,8 @@ RC VectorDistanceExpr::get_value(const Tuple &tuple, Value &value, Trx *trx) con
   switch (type_) {
     case Type::L2_DISTANCE: {
       float sum = 0;
-      for (size_t i = 0; i < left.dim; i++) {
-        sum += (left.vector[i] - right.vector[i]) * (left.vector[i] - right.vector[i]);
+      for (size_t idx = 0; i < left.dim; i++) {
+        sum += (left.vector[idx] - right.vector[idx]) * (left.vector[idx] - right.vector[idx]);
       }
       sum = sqrt(sum);
       value.set_float(sum);
@@ -1082,18 +1082,18 @@ RC VectorDistanceExpr::get_value(const Tuple &tuple, Value &value, Trx *trx) con
       float dot        = 0;
       float left_norm  = 0;
       float right_norm = 0;
-      for (size_t i = 0; i < left.dim; i++) {
-        dot += left.vector[i] * right.vector[i];
-        left_norm += left.vector[i] * left.vector[i];
-        right_norm += right.vector[i] * right.vector[i];
+      for (size_t idx = 0; i < left.dim; i++) {
+        dot += left.vector[idx] * right.vector[idx];
+        left_norm += left.vector[idx] * left.vector[idx];
+        right_norm += right.vector[idx] * right.vector[idx];
       }
       float cosine = dot / (sqrt(left_norm) * sqrt(right_norm));
       value.set_float(1 - cosine);
     } break;
     case Type::INNER_PRODUCT: {
       float dot = 0;
-      for (size_t i = 0; i < left.dim; i++) {
-        dot += left.vector[i] * right.vector[i];
+      for (size_t idx = 0; i < left.dim; i++) {
+        dot += left.vector[idx] * right.vector[idx];
       }
       value.set_float(dot);
     } break;
@@ -1113,9 +1113,9 @@ IsExpr::IsExpr(CompOp comp_op, std::unique_ptr<Expression> left, std::unique_ptr
 ExprType IsExpr::type() const { return ExprType::IS; }
 AttrType IsExpr::value_type() const { return AttrType::BOOLEANS; }
 int      IsExpr::value_length() const { return sizeof(bool); }
-RC       IsExpr::get_value(const Tuple &tuple, Value &value, Trx *trx) const
+RC       IsExpr::get_value(const Tuple &tuple, Value &val, Trx *trx) const
 {
-  RC rc = RC::SUCCESS;
+  RC result_code = RC::SUCCESS;
   if (right_->type() != ExprType::VALUE) {
     LOG_WARN("right expression of IS must be a constant");
     return RC::INVALID_ARGUMENT;
@@ -1124,11 +1124,11 @@ RC       IsExpr::get_value(const Tuple &tuple, Value &value, Trx *trx) const
   Value left_value;
   rc = right_->get_value(tuple, right_value);
   if (rc != RC::SUCCESS) {
-    return rc;
+    return result_code;
   }
   rc = left_->get_value(tuple, left_value);
   if (rc != RC::SUCCESS) {
-    return rc;
+    return result_code;
   }
   if (right_value.is_null()) {
     if (comp_op_ == CompOp::IS) {
@@ -1159,13 +1159,13 @@ RC SubqueryExpr::open_physical_operator(Tuple *outer_tuple) const
   // proj -> orderby -> predicate 普通
   // proj -> orderby -> groupby -> predicate 聚合
   physical_operator_->set_outer_tuple(outer_tuple);
-  RC rc = physical_operator_->open(trx_);
+  RC result_code = physical_operator_->open(trx_);
   if (rc != RC::SUCCESS) {
     LOG_WARN("failed to open physical operator. rc=%s", strrc(rc));
   } else {
     is_open_ = true;
   }
-  return rc;
+  return result_code;
 }
 RC SubqueryExpr::close_physical_operator() const
 {
@@ -1173,20 +1173,20 @@ RC SubqueryExpr::close_physical_operator() const
     LOG_WARN("physical operator is null");
     return RC::INVALID_ARGUMENT;
   }
-  RC rc = physical_operator_->close();
+  RC result_code = physical_operator_->close();
   if (rc != RC::SUCCESS) {
     LOG_WARN("failed to close physical operator. rc=%s", strrc(rc));
   } else {
     is_open_ = false;
   }
-  return rc;
+  return result_code;
 }
 
 AttrType SubqueryExpr::value_type() const { return AttrType::INTS; }
 int      SubqueryExpr::value_length() const { return sizeof(int); }
-RC       SubqueryExpr::get_value(const Tuple &tuple, Value &value, Trx *trx) const
+RC       SubqueryExpr::get_value(const Tuple &tuple, Value &val, Trx *trx) const
 {
-  RC rc = RC::SUCCESS;
+  RC result_code = RC::SUCCESS;
   // 忘记去年为什么这里要加这个判断了，先加上吧
   if (logical_operator_ == nullptr && physical_operator_ == nullptr) {
     return RC::RECORD_EOF;
@@ -1204,7 +1204,7 @@ RC       SubqueryExpr::get_value(const Tuple &tuple, Value &value, Trx *trx) con
     rc = open_physical_operator(tuple__);
     if (rc != RC::SUCCESS) {
       LOG_WARN("failed to open physical operator. rc=%s", strrc(rc));
-      return rc;
+      return result_code;
     }
   }
 
@@ -1214,7 +1214,7 @@ RC       SubqueryExpr::get_value(const Tuple &tuple, Value &value, Trx *trx) con
     if (rc != RC::RECORD_EOF) {
       close_physical_operator(); // 关闭子查询算子
       LOG_PANIC("failed to get next tuple. rc=%s", strrc(rc));
-      return rc;
+      return result_code;
     }
     // EOF
     rc = close_physical_operator();
@@ -1223,7 +1223,7 @@ RC       SubqueryExpr::get_value(const Tuple &tuple, Value &value, Trx *trx) con
     } else {
       LOG_PANIC("failed to close physical operator. rc=%s", strrc(rc));
     }
-    return rc;
+    return result_code;
   }
   auto tuple_ = physical_operator_->current_tuple();
   // 子查询的结果中，tuple 只能有一个 cell。这里应该不会出现tuple的cell数大于1的情况（在上层就已经排除了）
@@ -1241,7 +1241,7 @@ RC       SubqueryExpr::get_value(const Tuple &tuple, Value &value, Trx *trx) con
     LOG_WARN("A warn from SubqueryExpr: tuple cell count is 0");
   }
   tuple_->cell_at(0, value);
-  return rc;
+  return result_code;
 }
 
 void SubqueryExpr::set_logical_operator(std::unique_ptr<LogicalOperator> logical_operator)
@@ -1259,7 +1259,7 @@ std::unique_ptr<SelectStmt>       &SubqueryExpr::stmt() { return stmt_; }
 std::unique_ptr<LogicalOperator>  &SubqueryExpr::logical_operator() { return logical_operator_; }
 std::unique_ptr<PhysicalOperator> &SubqueryExpr::physical_operator() { return physical_operator_; }
 
-RC ValueListExpr::get_value(const Tuple &tuple, Value &value, Trx *trx) const
+RC ValueListExpr::get_value(const Tuple &tuple, Value &val, Trx *trx) const
 {
   if (index_ >= values_.size()) {
     index_ = 0;

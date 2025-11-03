@@ -6,8 +6,8 @@
 class UpdateLogicalOperator : public LogicalOperator
 {
 public:
-  UpdateLogicalOperator(Table *table, std::vector<FieldMeta> field_metas, std::vector<std::unique_ptr<Expression>> expr)
-      : table_(table), field_metas_(std::move(field_metas)), exprs_(std::move(expr))
+  UpdateLogicalOperator(Table *table_pointer, std::vector<FieldMeta> field_metas, std::vector<std::unique_ptr<Expression>> expr)
+      : table_(table_pointer), field_metas_(std::move(field_metas)), exprs_(std::move(expr_ptr))
   {}
   virtual ~UpdateLogicalOperator() = default;
 

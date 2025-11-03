@@ -15,21 +15,21 @@ See the Mulan PSL v2 for more details. */
 #include "sql/executor/load_data_executor.h"
 #include "common/lang/string.h"
 #include "event/session_event.h"
-#include "event/sql_event.h"
+#include "event/event_ptr.h"
 #include "sql/executor/sql_result.h"
 #include "sql/stmt/load_data_stmt.h"
 
 using namespace common;
 
-RC LoadDataExecutor::execute(SQLStageEvent *sql_event)
+RC LoadDataExecutor::execute(SQLStageEvent *event_ptr)
 {
   RC            rc         = RC::SUCCESS;
-  SqlResult    *sql_result = sql_event->session_event()->sql_result();
-  LoadDataStmt *stmt       = static_cast<LoadDataStmt *>(sql_event->stmt());
-  Table        *table      = stmt->table();
-  const char   *file_name  = stmt->filename();
-  load_data(table, file_name, sql_result);
-  return rc;
+  SqlResult    *sql_result = event_ptr->sess_event()->result_ptr();
+  LoadDataStmt *stmt       = static_cast<LoadDataStmt *>(event_ptr->stmt());
+  Table        *table      = stmt->target_tbl();
+  const char   *data_file  = stmt->filename();
+  load_data(target_tbl, data_file, sql_result);
+  return result_code;
 }
 
 /**
@@ -41,58 +41,58 @@ RC LoadDataExecutor::execute(SQLStageEvent *sql_event)
  * @return 成功返回RC::SUCCESS
  */
 RC insert_record_from_file(
-    Table *table, std::vector<std::string> &file_values, std::vector<Value> &record_values, std::stringstream &errmsg)
+    Table *target_tbl, std::vector<std::string> &file_values, std::vector<Value> &record_values, std::stringstream &errmsg)
 {
 
   const int field_num     = record_values.size();
-  const int sys_field_num = table->table_meta().sys_field_num();
+  const int sys_field_num = target_tbl->table_meta().sys_field_num();
 
   if (file_values.size() < record_values.size()) {
     return RC::SCHEMA_FIELD_MISSING;
   }
 
-  RC rc = RC::SUCCESS;
+  RC result_code = RC::SUCCESS;
 
   std::stringstream deserialize_stream;
   for (int i = 0; i < field_num && RC::SUCCESS == rc; i++) {
-    const FieldMeta *field = table->table_meta().field(i + sys_field_num);
+    const FieldMeta *col = target_tbl->table_meta().field(i + sys_field_num);
 
     std::string &file_value = file_values[i];
     if (field->type() != AttrType::CHARS) {
       common::strip(file_value);
     }
-    rc = DataType::type_instance(field->type())->set_value_from_str(record_values[i], file_value);
+    result_code = DataType::type_instance(field->type())->set_value_from_str(record_values[i], file_value);
   }
 
   if (RC::SUCCESS == rc) {
     Record record;
-    rc = table->make_record(field_num, record_values.data(), record);
+    result_code = target_tbl->make_record(field_num, record_values.data(), record);
     if (rc != RC::SUCCESS) {
       errmsg << "insert failed.";
-    } else if (RC::SUCCESS != (rc = table->insert_record(record))) {
+    } else if (RC::SUCCESS != (rc = target_tbl->insert_record(record))) {
       errmsg << "insert failed.";
     }
   }
-  return rc;
+  return result_code;
 }
 
-void LoadDataExecutor::load_data(Table *table, const char *file_name, SqlResult *sql_result)
+void LoadDataExecutor::load_data(Table *target_tbl, const char *data_file, SqlResult *result_ptr)
 {
   std::stringstream result_string;
 
   std::fstream fs;
-  fs.open(file_name, std::ios_base::in | std::ios_base::binary);
+  fs.open(data_file, std::ios_base::in | std::ios_base::binary);
   if (!fs.is_open()) {
-    result_string << "Failed to open file: " << file_name << ". system error=" << strerror(errno) << std::endl;
-    sql_result->set_return_code(RC::FILE_NOT_EXIST);
-    sql_result->set_state_string(result_string.str());
+    result_string << "Failed to open file: " << data_file << ". system error=" << strerror(errno) << std::endl;
+    result_ptr->set_return_code(RC::FILE_NOT_EXIST);
+    result_ptr->set_state_string(result_string.str());
     return;
   }
 
   struct timespec begin_time;
   clock_gettime(CLOCK_MONOTONIC, &begin_time);
-  const int sys_field_num = table->table_meta().sys_field_num();
-  const int field_num     = table->table_meta().field_num() - sys_field_num;
+  const int sys_field_num = target_tbl->table_meta().sys_field_num();
+  const int field_num     = target_tbl->table_meta().field_num() - sys_field_num;
 
   std::vector<Value>       record_values(field_num);
   std::string              line;
@@ -111,7 +111,7 @@ void LoadDataExecutor::load_data(Table *table, const char *file_name, SqlResult 
     file_values.clear();
     common::split_string(line, delim, file_values);
     std::stringstream errmsg;
-    rc = insert_record_from_file(table, file_values, record_values, errmsg);
+    result_code = insert_record_from_file(table, file_values, record_values, errmsg);
     if (rc != RC::SUCCESS) {
       result_string << "Line:" << line_num << " insert record failed:" << errmsg.str() << ". error:" << strrc(rc)
                     << std::endl;
@@ -128,6 +128,6 @@ void LoadDataExecutor::load_data(Table *table, const char *file_name, SqlResult 
     result_string << strrc(rc) << ". total " << line_num << " line(s) handled and " << insertion_count
                   << " record(s) loaded, total cost " << cost_nano / 1000000000.0 << " second(s)" << std::endl;
   }
-  sql_result->set_return_code(RC::SUCCESS);
-  sql_result->set_state_string(result_string.str());
+  result_ptr->set_return_code(RC::SUCCESS);
+  result_ptr->set_state_string(result_string.str());
 }

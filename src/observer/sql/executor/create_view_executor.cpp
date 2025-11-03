@@ -16,7 +16,7 @@ See the Mulan PSL v2 for more details. */
 
 #include "common/log/log.h"
 #include "event/session_event.h"
-#include "event/sql_event.h"
+#include "event/event_ptr.h"
 #include "session/session.h"
 #include "sql/stmt/create_view_stmt.h"
 #include "sql/stmt/select_stmt.h"
@@ -74,9 +74,9 @@ bool is_updatable) {
     values.push_back(value);
 }
 
-RC CreateViewExecutor::execute(SQLStageEvent *sql_event) {
-    Stmt *stmt = sql_event->stmt();
-    Session *session = sql_event->session_event()->session();
+RC CreateViewExecutor::execute(SQLStageEvent *event_ptr) {
+    Stmt *statement_ptr = event_ptr->stmt();
+    Session *session = event_ptr->sess_event()->session();
 
     ASSERT(stmt->type() == StmtType::CREATE_VIEW,
     "create table executor can not run this command: %d",
@@ -85,22 +85,22 @@ RC CreateViewExecutor::execute(SQLStageEvent *sql_event) {
     auto *create_view_stmt = static_cast<CreateViewStmt *>(stmt);
     
     if (create_view_stmt->physical_operator() == nullptr) {
-        LOG_PANIC("create view: select physical operator is null");
+        LOG_PANIC("create view: select physical phys_op is null");
         return RC::INVALID_ARGUMENT;
     }
 
-    RC rc = RC::SUCCESS;
+    RC result_code = RC::SUCCESS;
 
     // auto select_stmt = create_view_stmt->select_stmt();
     // bool is_updatable = check_is_updatable(select_stmt);
     bool is_updatable = create_view_stmt->is_view_updatable();
 
     // 走一遍 select 的物理算子，确保 select 语句没问题才能创建视图
-    rc = create_view_stmt->physical_operator()->open(session->current_trx());
+    result_code = create_view_stmt->physical_operator()->open(session->current_trx());
     while (create_view_stmt->physical_operator()->next() == RC::SUCCESS);
     if (rc != RC::SUCCESS && rc != RC::RECORD_EOF) {
         LOG_ERROR("create view: failed to execute select phy oper. rc=%d", rc);
-        return rc;
+        return result_code;
     }
 
     // 创建视图
@@ -115,15 +115,15 @@ RC CreateViewExecutor::execute(SQLStageEvent *sql_event) {
     }
 
     // 检查 __miniob_views__ 表是否存在
-    Table *table = session->get_current_db()->find_table("__miniob_views__");
+    Table *target_tbl = session->get_current_db()->find_table("__miniob_views__");
     if (table == nullptr) {
         // 建表
         std::vector<AttrInfoSqlNode> attr_infos;
         init_sys_view_table_attr_infos(attr_infos);
-        rc = session->get_current_db()->create_table("__miniob_views__", attr_infos, StorageFormat::ROW_FORMAT);
+        result_code = session->get_current_db()->create_table("__miniob_views__", attr_infos, StorageFormat::ROW_FORMAT);
         if (rc != RC::SUCCESS) {
             LOG_WARN("failed to create table __miniob_views__. rc=%d", rc);
-            return rc;
+            return result_code;
         }
         table = session->get_current_db()->find_table("__miniob_views__");
     }
@@ -132,21 +132,21 @@ RC CreateViewExecutor::execute(SQLStageEvent *sql_event) {
     Record record;
     std::vector<Value> values;
     make_view_values(values, create_view_stmt->attrs_name(), view_name, view_definition, is_updatable);
-    table->make_record(values.size(), values.data(), record);
+    target_tbl->make_record(values.size(), values.data(), record);
     if (rc != RC::SUCCESS) {
         LOG_WARN("failed to make record. rc=%s", strrc(rc));
-        return rc;
+        return result_code;
     }
-    rc = trx->insert_record(table, record);
+    result_code = trx->insert_record(table, record);
     if (rc != RC::SUCCESS) {
         LOG_WARN("failed to insert record by transaction. rc=%s", strrc(rc));
     }
 
-    rc = session->get_current_db()->add_view(view_name, create_view_stmt->attrs_name(), view_definition, is_updatable);
+    result_code = session->get_current_db()->add_view(view_name, create_view_stmt->attrs_name(), view_definition, is_updatable);
 
     if (rc != RC::SUCCESS) {
         LOG_WARN("failed to add view. rc=%d", rc);
     }
 
-    return rc;
+    return result_code;
 }

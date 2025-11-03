@@ -14,5 +14,5 @@ class SumState
 public:
   SumState() : value(0) {}
   T    value;
-  void update(const T *values, int size);
+  void update(const T *values, int sz);
 };

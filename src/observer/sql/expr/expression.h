@@ -88,13 +88,13 @@ public:
   /**
    * @brief 根据具体的tuple，来计算当前表达式的值。tuple有可能是一个具体某个表的行数据
    */
-  virtual RC get_value(const Tuple &tuple, Value &value, Trx *trx = nullptr) const = 0;
+  virtual RC get_value(const Tuple &tuple, Value &val, Trx *trx = nullptr) const = 0;
 
   /**
    * @brief 在没有实际运行的情况下，也就是无法获取tuple的情况下，尝试获取表达式的值
    * @details 有些表达式的值是固定的，比如ValueExpr，这种情况下可以直接获取值
    */
-  virtual RC try_get_value(Value &value) const { return RC::UNIMPLEMENTED; }
+  virtual RC try_get_value(Value &val) const { return RC::UNIMPLEMENTED; }
 
   /**
    * @brief 从 `chunk` 中获取表达式的计算结果 `column`
@@ -133,7 +133,7 @@ public:
   /**
    * @brief 用于 ComparisonExpr 获得比较结果 `select`。
    */
-  virtual RC eval(Chunk &chunk, std::vector<uint8_t> &select) { return RC::UNIMPLEMENTED; }
+  virtual RC eval(Chunk &chunk, std::std::vector<uint8_t> &select) { return RC::UNIMPLEMENTED; }
 
   void set_alias(const std::string &alias) { alias_ = alias; }
   const char *alias() const { return alias_.c_str(); }
@@ -170,7 +170,7 @@ public:
   ExprType type() const override { return ExprType::STAR; }
   AttrType value_type() const override { return AttrType::UNDEFINED; }
 
-  RC get_value(const Tuple &tuple, Value &value, Trx *trx = nullptr) const override { return RC::UNIMPLEMENTED; }  // 不需要实现
+  RC get_value(const Tuple &tuple, Value &val, Trx *trx = nullptr) const override { return RC::UNIMPLEMENTED; }  // 不需要实现
 
   const char *table_name() const { return table_name_.c_str(); }
 
@@ -192,7 +192,7 @@ public:
   ExprType type() const override { return ExprType::UNBOUND_FIELD; }
   AttrType value_type() const override { return AttrType::UNDEFINED; }
 
-  RC get_value(const Tuple &tuple, Value &value, Trx *trx = nullptr) const override { return RC::INTERNAL; }
+  RC get_value(const Tuple &tuple, Value &val, Trx *trx = nullptr) const override { return RC::INTERNAL; }
 
   const char *table_name() const { return table_name_.c_str(); }
   const char *field_name() const { return field_name_.c_str(); }
@@ -214,7 +214,7 @@ class FieldExpr : public Expression
 {
 public:
   FieldExpr() = default;
-  FieldExpr(const Table *table, const FieldMeta *field) : field_(table, field) {}
+  FieldExpr(const Table *tbl_ptr, const FieldMeta *field) : field_(table, field) {}
   FieldExpr(const Field &field) : field_(field) {}
 
   virtual ~FieldExpr() = default;
@@ -234,7 +234,7 @@ public:
 
   RC get_column(Chunk &chunk, Column &column) override;
 
-  RC get_value(const Tuple &tuple, Value &value, Trx *trx = nullptr) const override;
+  RC get_value(const Tuple &tuple, Value &val, Trx *trx = nullptr) const override;
 
 private:
   Field field_;
@@ -248,15 +248,15 @@ class ValueExpr : public Expression
 {
 public:
   ValueExpr() = default;
-  explicit ValueExpr(const Value &value) : value_(value) {}
+  explicit ValueExpr(const Value &val) : value_(value) {}
 
   virtual ~ValueExpr() = default;
 
   bool equal(const Expression &other) const override;
 
-  RC get_value(const Tuple &tuple, Value &value, Trx *trx = nullptr) const override;
+  RC get_value(const Tuple &tuple, Value &val, Trx *trx = nullptr) const override;
   RC get_column(Chunk &chunk, Column &column) override;
-  RC try_get_value(Value &value) const override
+  RC try_get_value(Value &val) const override
   {
     value = value_;
     return RC::SUCCESS;
@@ -266,7 +266,7 @@ public:
   AttrType value_type() const override { return value_.attr_type(); }
   int      value_length() const override { return value_.length(); }
 
-  void         get_value(Value &value) const { value = value_; }
+  void         get_value(Value &val) const { value = value_; }
   const Value &get_value() const { return value_; }
 
 private:
@@ -285,16 +285,16 @@ public:
 
   ExprType type() const override { return ExprType::CAST; }
 
-  RC get_value(const Tuple &tuple, Value &value, Trx *trx = nullptr) const override;
+  RC get_value(const Tuple &tuple, Value &val, Trx *trx = nullptr) const override;
 
-  RC try_get_value(Value &value) const override;
+  RC try_get_value(Value &val) const override;
 
   AttrType value_type() const override { return cast_type_; }
 
   std::unique_ptr<Expression> &child() { return child_; }
 
 private:
-  RC cast(const Value &value, Value &cast_value) const;
+  RC cast(const Value &val, Value &cast_value) const;
 
 private:
   std::unique_ptr<Expression> child_;      ///< 从这个表达式转换
@@ -308,12 +308,12 @@ private:
 class ComparisonExpr : public Expression
 {
 public:
-  ComparisonExpr(CompOp comp, Expression *left, Expression *right);
+  ComparisonExpr(CompOp comp, Expression *left_expr, Expression *right_expr);
   ComparisonExpr(CompOp comp, std::unique_ptr<Expression> left, std::unique_ptr<Expression> right);
   virtual ~ComparisonExpr();
 
   ExprType type() const override { return ExprType::COMPARISON; }
-  RC       get_value(const Tuple &tuple, Value &value, Trx *trx = nullptr) const override;
+  RC       get_value(const Tuple &tuple, Value &val, Trx *trx = nullptr) const override;
   AttrType value_type() const override { return AttrType::BOOLEANS; }
   CompOp   comp() const { return comp_; }
 
@@ -321,7 +321,7 @@ public:
    * @brief 根据 ComparisonExpr 获得 `select` 结果。
    * select 的长度与chunk 的行数相同，表示每一行在ComparisonExpr 计算后是否会被输出。
    */
-  RC eval(Chunk &chunk, std::vector<uint8_t> &select) override;
+  RC eval(Chunk &chunk, std::std::vector<uint8_t> &select) override;
 
   std::unique_ptr<Expression> &left() { return left_; }
   std::unique_ptr<Expression> &right() { return right_; }
@@ -330,7 +330,7 @@ public:
    * 尝试在没有tuple的情况下获取当前表达式的值
    * 在优化的时候，可能会使用到
    */
-  RC try_get_value(Value &value) const override;
+  RC try_get_value(Value &val) const override;
 
   /**
    * compare the two tuple cells
@@ -339,7 +339,7 @@ public:
   RC compare_value(const Value &left, const Value &right, bool &value) const;
 
   template <typename T>
-  RC compare_column(const Column &left, const Column &right, std::vector<uint8_t> &result) const;
+  RC compare_column(const Column &left, const Column &right, std::std::vector<uint8_t> &result) const;
 
 private:
   CompOp                      comp_;
@@ -363,22 +363,22 @@ public:
   };
 
 public:
-  ConjunctionExpr(Type type, std::vector<std::unique_ptr<Expression>> &children);
+  ConjunctionExpr(Type type, std::std::vector<std::unique_ptr<Expression>> &children);
   virtual ~ConjunctionExpr() = default;
 
   ExprType type() const override { return ExprType::CONJUNCTION; }
   AttrType value_type() const override { return AttrType::BOOLEANS; }
-  RC       get_value(const Tuple &tuple, Value &value, Trx *trx = nullptr) const override;
+  RC       get_value(const Tuple &tuple, Value &val, Trx *trx = nullptr) const override;
 
   Type conjunction_type() const { return conjunction_type_; }
 
-  std::vector<std::unique_ptr<Expression>> &children() { return children_; }
+  std::std::vector<std::unique_ptr<Expression>> &children() { return children_; }
 
   bool has_rewrite_tried_ = false;
 
 private:
   Type                                     conjunction_type_;
-  std::vector<std::unique_ptr<Expression>> children_;
+  std::std::vector<std::unique_ptr<Expression>> children_;
 };
 
 /**
@@ -398,7 +398,7 @@ public:
   };
 
 public:
-  ArithmeticExpr(Type type, Expression *left, Expression *right);
+  ArithmeticExpr(Type type, Expression *left_expr, Expression *right_expr);
   ArithmeticExpr(Type type, std::unique_ptr<Expression> left, std::unique_ptr<Expression> right);
   virtual ~ArithmeticExpr() = default;
 
@@ -414,11 +414,11 @@ public:
     return 4;  // sizeof(float) or sizeof(int)
   };
 
-  RC get_value(const Tuple &tuple, Value &value, Trx *trx = nullptr) const override;
+  RC get_value(const Tuple &tuple, Value &val, Trx *trx = nullptr) const override;
 
   RC get_column(Chunk &chunk, Column &column) override;
 
-  RC try_get_value(Value &value) const override;
+  RC try_get_value(Value &val) const override;
 
   Type arithmetic_type() const { return arithmetic_type_; }
 
@@ -426,7 +426,7 @@ public:
   std::unique_ptr<Expression> &right() { return right_; }
 
 private:
-  RC calc_value(const Value &left_value, const Value &right_value, Value &value) const;
+  RC calc_value(const Value &left_value, const Value &right_value, Value &val) const;
 
   RC calc_column(const Column &left_column, const Column &right_column, Column &column) const;
 
@@ -452,7 +452,7 @@ public:
 
   AggregateType aggregate_type() const { return aggregate_type_; }
 
-  RC       get_value(const Tuple &tuple, Value &value, Trx *trx = nullptr) const override { return RC::INTERNAL; }
+  RC       get_value(const Tuple &tuple, Value &val, Trx *trx = nullptr) const override { return RC::INTERNAL; }
   AttrType value_type() const override { return child_->value_type(); }
 
 private:
@@ -474,7 +474,7 @@ public:
   AttrType value_type() const override { return child_->value_type(); }
   int      value_length() const override { return child_->value_length(); }
 
-  RC get_value(const Tuple &tuple, Value &value, Trx *trx = nullptr) const override;
+  RC get_value(const Tuple &tuple, Value &val, Trx *trx = nullptr) const override;
 
   RC get_column(Chunk &chunk, Column &column) override;
 
@@ -506,7 +506,7 @@ public:
   ExprType                     type() const override { return ExprType::LIKE; }
   AttrType                     value_type() const override { return AttrType::BOOLEANS; }
   int                          value_length() const override { return sizeof(bool); }
-  RC                           get_value(const Tuple &tuple, Value &value, Trx *trx = nullptr) const override;
+  RC                           get_value(const Tuple &tuple, Value &val, Trx *trx = nullptr) const override;
   std::unique_ptr<Expression> &sExpr() { return sExpr_; }
   std::unique_ptr<Expression> &pExpr() { return pExpr_; }
 
@@ -525,13 +525,13 @@ public:
     COSINE_DISTANCE,
     INNER_PRODUCT,
   };
-  VectorDistanceExpr(Type type, Expression *left, Expression *right);
+  VectorDistanceExpr(Type type, Expression *left_expr, Expression *right_expr);
   VectorDistanceExpr(Type type, std::unique_ptr<Expression> left, std::unique_ptr<Expression> right);
   ExprType                     type() const override;
   Type                         distance_type() const;
   AttrType                     value_type() const override;
   int                          value_length() const override;
-  RC                           get_value(const Tuple &tuple, Value &value, Trx *trx = nullptr) const override;
+  RC                           get_value(const Tuple &tuple, Value &val, Trx *trx = nullptr) const override;
   std::unique_ptr<Expression> &left();
   std::unique_ptr<Expression> &right();
 
@@ -553,7 +553,7 @@ public:
   ExprType                     type() const override;
   AttrType                     value_type() const override;
   int                          value_length() const override;
-  RC                           get_value(const Tuple &tuple, Value &value, Trx *trx = nullptr) const override;
+  RC                           get_value(const Tuple &tuple, Value &val, Trx *trx = nullptr) const override;
   std::unique_ptr<Expression> &left();
   std::unique_ptr<Expression> &right();
 
@@ -577,7 +577,7 @@ public:
   ExprType type() const override { return ExprType::SUB_QUERY; }
   AttrType value_type() const override;
   int      value_length() const override;
-  RC       get_value(const Tuple &tuple, Value &value, Trx *trx = nullptr) const override;
+  RC       get_value(const Tuple &tuple, Value &val, Trx *trx = nullptr) const override;
 
   void set_logical_operator(std::unique_ptr<LogicalOperator> logical_operator);
   void set_physical_operator(std::unique_ptr<PhysicalOperator> physical_operator);
@@ -609,24 +609,24 @@ class ValueListExpr : public Expression
 {
 public:
   ValueListExpr() = default;
-  explicit ValueListExpr(const std::vector<Value> &values) : values_(values)
+  explicit ValueListExpr(const std::std::vector<Value> &values) : values_(values)
   {}
 
   virtual ~ValueListExpr() = default;
 
-  RC get_value(const Tuple &tuple, Value &value, Trx *trx = nullptr) const override;
-  RC try_get_value(Value &value) const override { value = values_[0]; return RC::SUCCESS; }
+  RC get_value(const Tuple &tuple, Value &val, Trx *trx = nullptr) const override;
+  RC try_get_value(Value &val) const override { value = values_[0]; return RC::SUCCESS; }
 
   ExprType type() const override { return ExprType::VALUES; }
 
   AttrType value_type() const override { return values_[0].attr_type(); }
 
-  void set_index(int index) { index_ = index; }
+  void set_index(int idx_val) { index_ = index; }
 
-  const std::vector<Value> &get_values() const { return values_; }
+  const std::std::vector<Value> &get_values() const { return values_; }
 
 private:
-  std::vector<Value> values_;
+  std::std::vector<Value> values_;
   mutable size_t index_ = 0;
 };
 
@@ -641,5 +641,5 @@ public:
 
   ExprType type() const override { return ExprType::SPECIAL_PLACEHOLDER; }
   AttrType value_type() const override { return AttrType::UNDEFINED; }
-  RC       get_value(const Tuple &tuple, Value &value, Trx *trx = nullptr) const override { return RC::INTERNAL; }
+  RC       get_value(const Tuple &tuple, Value &val, Trx *trx = nullptr) const override { return RC::INTERNAL; }
 };

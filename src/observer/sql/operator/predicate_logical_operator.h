@@ -14,7 +14,7 @@ See the Mulan PSL v2 for more details. */
 
 #pragma once
 
-#include "sql/expr/expression.h"
+#include "sql/expr/expr.h"
 #include "sql/operator/logical_operator.h"
 
 /**
@@ -24,7 +24,7 @@ See the Mulan PSL v2 for more details. */
 class PredicateLogicalOperator : public LogicalOperator
 {
 public:
-  PredicateLogicalOperator(std::unique_ptr<Expression> expression);
+  PredicateLogicalOperator(std::unique_ptr<Expression> expr);
   virtual ~PredicateLogicalOperator() = default;
 
   LogicalOperatorType type() const override { return LogicalOperatorType::PREDICATE; }

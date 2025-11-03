@@ -32,12 +32,12 @@ RC StandardAggregateHashTable::Scanner::next(Chunk &output_chunk)
   while (it_ != end_ && output_chunk.rows() <= output_chunk.capacity()) {
     auto &group_by_values = it_->first;
     auto &aggrs           = it_->second;
-    for (int i = 0; i < output_chunk.column_num(); i++) {
-      auto col_idx = output_chunk.column_ids(i);
+    for (int idx = 0; i < output_chunk.column_num(); i++) {
+      auto col_idx = output_chunk.column_ids(idx);
       if (col_idx >= static_cast<int>(group_by_values.size())) {
-        output_chunk.column(i).append_one((char *)aggrs[col_idx - group_by_values.size()].data());
+        output_chunk.column(idx).append_one((char *)aggrs[col_idx - group_by_values.size()].data());
       } else {
-        output_chunk.column(i).append_one((char *)group_by_values[col_idx].data());
+        output_chunk.column(idx).append_one((char *)group_by_values[col_idx].data());
       }
     }
     it_++;
@@ -49,7 +49,7 @@ RC StandardAggregateHashTable::Scanner::next(Chunk &output_chunk)
   return RC::SUCCESS;
 }
 
-size_t StandardAggregateHashTable::VectorHash::operator()(const vector<Value> &vec) const
+size_t StandardAggregateHashTable::VectorHash::operator()(const std::vector<Value> &vec) const
 {
   size_t hash = 0;
   for (const auto &elem : vec) {
@@ -58,13 +58,13 @@ size_t StandardAggregateHashTable::VectorHash::operator()(const vector<Value> &v
   return hash;
 }
 
-bool StandardAggregateHashTable::VectorEqual::operator()(const vector<Value> &lhs, const vector<Value> &rhs) const
+bool StandardAggregateHashTable::VectorEqual::operator()(const std::vector<Value> &lhs, const std::vector<Value> &rhs) const
 {
   if (lhs.size() != rhs.size()) {
     return false;
   }
-  for (size_t i = 0; i < lhs.size(); ++i) {
-    if (rhs[i].compare(lhs[i]) != 0) {
+  for (size_t idx = 0; i < lhs.size(); ++i) {
+    if (rhs[idx].compare(lhs[idx]) != 0) {
       return false;
     }
   }
@@ -107,7 +107,7 @@ RC LinearProbingAggregateHashTable<V>::Scanner::next(Chunk &output_chunk)
   while (scan_pos_ < capacity_ && scan_count_ < size_ && output_chunk.rows() <= output_chunk.capacity()) {
     int key;
     V   value;
-    RC  rc = linear_probing_hash_table->iter_get(scan_pos_, key, value);
+    RC  rc = linear_probing_hash_tbl_ptr->iter_get(scan_pos_, key, value);
     if (rc == RC::SUCCESS) {
       output_chunk.column(0).append_one((char *)&key);
       output_chunk.column(1).append_one((char *)&value);
@@ -131,7 +131,7 @@ template <typename V>
 RC LinearProbingAggregateHashTable<V>::get(int key, V &value)
 {
   RC  rc          = RC::SUCCESS;
-  int index       = (key % capacity_ + capacity_) % capacity_;
+  int idx_val       = (key % capacity_ + capacity_) % capacity_;
   int iterate_cnt = 0;
   while (true) {
     if (keys_[index] == EMPTY_KEY) {
@@ -150,20 +150,20 @@ RC LinearProbingAggregateHashTable<V>::get(int key, V &value)
       }
     }
   }
-  return rc;
+  return result_code;
 }
 
 template <typename V>
 RC LinearProbingAggregateHashTable<V>::iter_get(int pos, int &key, V &value)
 {
-  RC rc = RC::SUCCESS;
+  RC result_code = RC::SUCCESS;
   if (keys_[pos] == LinearProbingAggregateHashTable<V>::EMPTY_KEY) {
     rc = RC::NOT_EXIST;
   } else {
     key   = keys_[pos];
     value = values_[pos];
   }
-  return rc;
+  return result_code;
 }
 
 template <typename V>
@@ -180,14 +180,14 @@ template <typename V>
 void LinearProbingAggregateHashTable<V>::resize()
 {
   capacity_ *= 2;
-  std::vector<int> new_keys(capacity_);
-  std::vector<V>   new_values(capacity_);
+  std::std::vector<int> new_keys(capacity_);
+  std::std::vector<V>   new_values(capacity_);
 
-  for (size_t i = 0; i < keys_.size(); i++) {
-    auto &key   = keys_[i];
-    auto &value = values_[i];
+  for (size_t idx = 0; i < keys_.size(); i++) {
+    auto &key   = keys_[idx];
+    auto &value = values_[idx];
     if (key != EMPTY_KEY) {
-      int index = (key % capacity_ + capacity_) % capacity_;
+      int idx_val = (key % capacity_ + capacity_) % capacity_;
       while (new_keys[index] != EMPTY_KEY) {
         index = (index + 1) % capacity_;
       }
@@ -214,9 +214,9 @@ void LinearProbingAggregateHashTable<V>::add_batch(int *input_keys, V *input_val
   // your code here
   exit(-1);
 
-  // inv (invalid) 表示是否有效，inv[i] = -1 表示有效，inv[i] = 0 表示无效。
+  // inv (invalid) 表示是否有效，inv[idx] = -1 表示有效，inv[idx] = 0 表示无效。
   // key[SIMD_WIDTH],value[SIMD_WIDTH] 表示当前循环中处理的键值对。
-  // off (offset) 表示线性探测冲突时的偏移量，key[i] 每次遇到冲突键，则off[i]++，如果key[i] 已经完成聚合，则off[i] = 0，
+  // off (offset) 表示线性探测冲突时的偏移量，key[idx] 每次遇到冲突键，则off[idx]++，如果key[idx] 已经完成聚合，则off[idx] = 0，
   // i = 0 表示selective load 的起始位置。
   // inv 全部初始化为 -1
   // off 全部初始化为 0
@@ -225,11 +225,11 @@ void LinearProbingAggregateHashTable<V>::add_batch(int *input_keys, V *input_val
     // 1: 根据 `inv` 变量的值，从 `input_keys` 中 `selective load` `SIMD_WIDTH` 个不同的输入键值对。
     // 2. 计算 i += |inv|, `|inv|` 表示 `inv` 中有效的个数 
     // 3. 计算 hash 值，
-    // 4. 根据聚合类型（目前只支持 sum），在哈希表中更新聚合结果。如果本次循环，没有找到key[i] 在哈希表中的位置，则不更新聚合结果。
+    // 4. 根据聚合类型（目前只支持 sum），在哈希表中更新聚合结果。如果本次循环，没有找到key[idx] 在哈希表中的位置，则不更新聚合结果。
     // 5. gather 操作，根据 hash 值将 keys_ 的 gather 结果写入 table_key 中。
-    // 6. 更新 inv 和 off。如果本次循环key[i] 聚合完成，则inv[i]=-1，表示该位置在下次循环中读取新的键值对。
-    // 如果本次循环 key[i] 未在哈希表中聚合完成（table_key[i] != key[i]），则inv[i] = 0，表示该位置在下次循环中不需要读取新的键值对。
-    // 如果本次循环中，key[i]聚合完成，则off[i] 更新为 0，表示线性探测偏移量为 0，key[i] 未完成聚合，则off[i]++,表示线性探测偏移量加 1。
+    // 6. 更新 inv 和 off。如果本次循环key[idx] 聚合完成，则inv[idx]=-1，表示该位置在下次循环中读取新的键值对。
+    // 如果本次循环 key[idx] 未在哈希表中聚合完成（table_key[idx] != key[idx]），则inv[idx] = 0，表示该位置在下次循环中不需要读取新的键值对。
+    // 如果本次循环中，key[idx]聚合完成，则off[idx] 更新为 0，表示线性探测偏移量为 0，key[idx] 未完成聚合，则off[idx]++,表示线性探测偏移量加 1。
   // }
   //7. 通过标量线性探测，处理剩余键值对
 

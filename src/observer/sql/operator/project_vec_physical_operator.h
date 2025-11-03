@@ -33,9 +33,9 @@ public:
 
   RC tuple_schema(TupleSchema &schema) const override;
 
-  std::vector<std::unique_ptr<Expression>> &expressions() { return expressions_; }
+  std::vector<std::unique_ptr<Expression>> &expressions() { return expr_list_; }
 
 private:
-  std::vector<std::unique_ptr<Expression>> expressions_;
+  std::vector<std::unique_ptr<Expression>> expr_list_;
   Chunk                                    chunk_;
 };

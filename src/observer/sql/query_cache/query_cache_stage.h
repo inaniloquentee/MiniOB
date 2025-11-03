@@ -18,11 +18,8 @@ See the Mulan PSL v2 for more details. */
 
 class SQLStageEvent;
 
-/**
- * @brief 查询缓存处理
- * @ingroup SQLStage
- * @details 当前什么都没做
- */
+// Query cache processing stage
+// Currently a placeholder implementation
 class QueryCacheStage
 {
 public:
@@ -30,5 +27,5 @@ public:
   virtual ~QueryCacheStage() = default;
 
 public:
-  RC handle_request(SQLStageEvent *sql_event);
+  RC handle_request(SQLStageEvent *sql_event_obj);
 };

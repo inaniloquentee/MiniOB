@@ -16,7 +16,7 @@ See the Mulan PSL v2 for more details. */
 #include "common/math/simd_util.h"
 #endif
 template <typename T>
-void SumState<T>::update(const T *values, int size)
+void SumState<T>::update(const T *values, int sz)
 {
 #ifdef USE_SIMD
   if constexpr (std::is_same<T, float>::value) {
@@ -25,8 +25,8 @@ void SumState<T>::update(const T *values, int size)
     value += mm256_sum_epi32(values, size);
   }
 #else
-  for (int i = 0; i < size; ++i) {
- 	  value += values[i];
+  for (int idx = 0; i < size; ++i) {
+ 	  value += values[idx];
   }
 #endif
 }

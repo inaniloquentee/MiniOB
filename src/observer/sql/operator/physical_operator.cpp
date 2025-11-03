@@ -16,28 +16,28 @@ See the Mulan PSL v2 for more details. */
 
 std::string physical_operator_type_name(PhysicalOperatorType type)
 {
-  switch (type) {
-    case PhysicalOperatorType::TABLE_SCAN: return "TABLE_SCAN";
-    case PhysicalOperatorType::INDEX_SCAN: return "INDEX_SCAN";
-    case PhysicalOperatorType::NESTED_LOOP_JOIN: return "NESTED_LOOP_JOIN";
-    case PhysicalOperatorType::EXPLAIN: return "EXPLAIN";
-    case PhysicalOperatorType::PREDICATE: return "PREDICATE";
-    case PhysicalOperatorType::INSERT: return "INSERT";
-    case PhysicalOperatorType::DELETE: return "DELETE";
-    case PhysicalOperatorType::PROJECT: return "PROJECT";
-    case PhysicalOperatorType::STRING_LIST: return "STRING_LIST";
-    case PhysicalOperatorType::HASH_GROUP_BY: return "HASH_GROUP_BY";
-    case PhysicalOperatorType::SCALAR_GROUP_BY: return "SCALAR_GROUP_BY";
-    case PhysicalOperatorType::AGGREGATE_VEC: return "AGGREGATE_VEC";
-    case PhysicalOperatorType::GROUP_BY_VEC: return "GROUP_BY_VEC";
-    case PhysicalOperatorType::PROJECT_VEC: return "PROJECT_VEC";
-    case PhysicalOperatorType::TABLE_SCAN_VEC: return "TABLE_SCAN_VEC";
-    case PhysicalOperatorType::EXPR_VEC: return "EXPR_VEC";
-    case PhysicalOperatorType::VECTOR_INDEX_SCAN: return "VECTOR_INDEX_SCAN";
-    default: return "UNKNOWN";
+  // Map operator type to string representation
+  static const std::string type_names[] = {
+    "TABLE_SCAN", "TABLE_SCAN_VEC", "INDEX_SCAN", "NESTED_LOOP_JOIN",
+    "EXPLAIN", "PREDICATE", "PREDICATE_VEC", "PROJECT", "PROJECT_VEC",
+    "CALC", "STRING_LIST", "DELETE", "INSERT", "SCALAR_GROUP_BY",
+    "HASH_GROUP_BY", "GROUP_BY_VEC", "AGGREGATE_VEC", "EXPR_VEC",
+    "UPDATE", "ORDER_BY", "VECTOR_INDEX_SCAN"
+  };
+  
+  int index_val = static_cast<int>(type);
+  if (index_val >= 0 && index_val < static_cast<int>(sizeof(type_names) / sizeof(type_names[0]))) {
+    return type_names[index_val];
   }
+  return "UNKNOWN";
 }
 
-std::string PhysicalOperator::name() const { return physical_operator_type_name(type()); }
+std::string PhysicalOperator::name() const 
+{ 
+  return physical_operator_type_name(type()); 
+}
 
-std::string PhysicalOperator::param() const { return ""; }
+std::string PhysicalOperator::param() const 
+{ 
+  return ""; 
+}

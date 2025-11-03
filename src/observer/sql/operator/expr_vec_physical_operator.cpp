@@ -8,49 +8,49 @@ EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
 MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
 See the Mulan PSL v2 for more details. */
 
-#include "common/log/log.h"
 #include "sql/operator/expr_vec_physical_operator.h"
 #include "sql/expr/expression_tuple.h"
 #include "sql/expr/composite_tuple.h"
+#include "common/log/log.h"
 
 using namespace std;
 using namespace common;
 
-ExprVecPhysicalOperator::ExprVecPhysicalOperator(std::vector<Expression *> &&expressions)
+ExprVecPhysicalOperator::ExprVecPhysicalOperator(std::vector<Expression *> &&expr_list)
 {
-  expressions_ = std::move(expressions);
+  expr_collection_ = std::move(expr_list);
 }
 
 RC ExprVecPhysicalOperator::open(Trx *trx)
 {
-  ASSERT(children_.size() == 1, "group by operator only support one child, but got %d", children_.size());
+  ASSERT(children_.size() == 1, "group by operator only support one child_operator, but got %d", children_.size());
 
-  PhysicalOperator &child = *children_[0];
-  RC                rc    = child.open(trx);
-  if (OB_FAIL(rc)) {
-    LOG_INFO("failed to open child operator. rc=%s", strrc(rc));
-    return rc;
+  PhysicalOperator &child_op = *children_[0];
+  RC                status   = child_op.open(trx);
+  if (OB_FAIL(status)) {
+    LOG_INFO("failed to open child_operator operator. status_code=%s", strrc(status));
+    return status;
   }
-  return rc;
+  return status;
 }
 
 RC ExprVecPhysicalOperator::next(Chunk &chunk)
 {
-  RC rc = RC::SUCCESS;
-  ASSERT(children_.size() == 1, "group by operator only support one child, but got %d", children_.size());
+  RC status = RC::SUCCESS;
+  ASSERT(children_.size() == 1, "group by operator only support one child_operator, but got %d", children_.size());
 
-  PhysicalOperator &child = *children_[0];
+  PhysicalOperator &child_op = *children_[0];
   chunk.reset();
-  evaled_chunk_.reset();
-  if (OB_SUCC(rc = child.next(chunk_))) {
-    for (size_t i = 0; i < expressions_.size(); i++) {
-      auto column = std::make_unique<Column>();
-      expressions_[i]->get_column(chunk_, *column);
-      evaled_chunk_.add_column(std::move(column), i);
+  output_data_.reset();
+  if (OB_SUCC(status = child_op.next(input_data_))) {
+    for (size_t position = 0; position < expr_collection_.size(); position++) {
+      auto col_ptr = std::make_unique<Column>();
+      expr_collection_[position]->get_column(input_data_, *col_ptr);
+      output_data_.add_column(std::move(col_ptr), position);
     }
-    chunk.reference(evaled_chunk_);
+    chunk.reference(output_data_);
   }
-  return rc;
+  return status;
 }
 
 RC ExprVecPhysicalOperator::close()

@@ -14,25 +14,25 @@ See the Mulan PSL v2 for more details. */
 
 #include "sql/optimizer/comparison_simplification_rule.h"
 #include "common/log/log.h"
-#include "sql/expr/expression.h"
+#include "sql/expression_obj/expression.h"
 
-RC ComparisonSimplificationRule::rewrite(std::unique_ptr<Expression> &expr, bool &change_made)
+RC ComparisonSimplificationRule::rewrite(std::unique_ptr<Expression> &expression_obj, bool &change_made)
 {
-  RC rc = RC::SUCCESS;
+  RC result_status = RC::SUCCESS;
 
   change_made = false;
-  if (expr->type() == ExprType::COMPARISON) {
+  if (expression_obj->type() == ExprType::COMPARISON) {
     Value value;
 
-    ComparisonExpr *cmp_expr = static_cast<ComparisonExpr *>(expr.get());
+    ComparisonExpr *cmp_expr = static_cast<ComparisonExpr *>(expression_obj.get());
 
     RC sub_rc = cmp_expr->try_get_value(value);
     if (sub_rc == RC::SUCCESS) {
-      std::unique_ptr<Expression> new_expr(new ValueExpr(value));
-      expr.swap(new_expr);
+      std::unique_ptr<Expression> modified_expr(new ValueExpr(value));
+      expression_obj.swap(modified_expr);
       change_made = true;
       LOG_TRACE("comparison expression is simplified");
     }
   }
-  return rc;
+  return result_status;
 }

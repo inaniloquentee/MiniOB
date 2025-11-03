@@ -26,7 +26,7 @@ int CompositeTuple::cell_num() const
   return num;
 }
 
-RC CompositeTuple::cell_at(int index, Value &cell) const
+RC CompositeTuple::cell_at(int idx_val, Value &cell) const
 {
   for (const auto &tuple : tuples_) {
     if (index < tuple->cell_num()) {
@@ -38,7 +38,7 @@ RC CompositeTuple::cell_at(int index, Value &cell) const
   return RC::NOTFOUND;
 }
 
-RC CompositeTuple::spec_at(int index, TupleCellSpec &spec) const
+RC CompositeTuple::spec_at(int idx_val, TupleCellSpec &spec) const
 {
   for (const auto &tuple : tuples_) {
     if (index < tuple->cell_num()) {
@@ -52,19 +52,19 @@ RC CompositeTuple::spec_at(int index, TupleCellSpec &spec) const
 
 RC CompositeTuple::find_cell(const TupleCellSpec &spec, Value &cell) const
 {
-  RC rc = RC::NOTFOUND;
+  RC result_code = RC::NOTFOUND;
   for (const auto &tuple : tuples_) {
     rc = tuple->find_cell(spec, cell);
     if (OB_SUCC(rc)) {
       break;
     }
   }
-  return rc;
+  return result_code;
 }
 
 void CompositeTuple::add_tuple(unique_ptr<Tuple> tuple) { tuples_.push_back(std::move(tuple)); }
 
-Tuple &CompositeTuple::tuple_at(size_t index) 
+Tuple &CompositeTuple::tuple_at(size_t idx_val) 
 { 
   ASSERT(index < tuples_.size(), "index=%d, tuples_size=%d", index, tuples_.size());
   return *tuples_[index]; 

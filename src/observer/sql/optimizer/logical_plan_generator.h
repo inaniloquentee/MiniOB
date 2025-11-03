@@ -14,10 +14,11 @@ See the Mulan PSL v2 for more details. */
 
 #pragma once
 
+#include "common/result_status.h"
+#include "common/type/attr_type.h"
 #include <memory>
 
-#include "common/rc.h"
-#include "common/type/attr_type.h"
+
 
 class Stmt;
 class CalcStmt;
@@ -35,7 +36,7 @@ public:
   LogicalPlanGenerator()          = default;
   virtual ~LogicalPlanGenerator() = default;
 
-  RC create(Stmt *stmt, std::unique_ptr<LogicalOperator> &logical_operator);
+  RC create(Stmt *statement_obj, std::unique_ptr<LogicalOperator> &logical_operator);
 
 private:
   RC create_plan(CalcStmt *calc_stmt, std::unique_ptr<LogicalOperator> &logical_operator);

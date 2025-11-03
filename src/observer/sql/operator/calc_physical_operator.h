@@ -14,61 +14,82 @@ See the Mulan PSL v2 for more details. */
 
 #pragma once
 
-#include "sql/expr/expression_tuple.h"
 #include "sql/operator/physical_operator.h"
+#include "sql/expr/expression_tuple.h"
 
 class CalcPhysicalOperator : public PhysicalOperator
 {
 public:
-  CalcPhysicalOperator(std::vector<std::unique_ptr<Expression>> &&expressions)
-      : expressions_(std::move(expressions)), tuple_(expressions_)
+  CalcPhysicalOperator(std::vector<std::unique_ptr<Expression>> &&expr_list)
+      : expr_collection_(std::move(expr_list)), tuple_data_(expr_collection_)
   {}
 
   virtual ~CalcPhysicalOperator() = default;
 
-  PhysicalOperatorType type() const override { return PhysicalOperatorType::CALC; }
+  PhysicalOperatorType type() const override { 
+    return PhysicalOperatorType::CALC; 
+  }
 
-  std::string name() const override { return "CALC"; }
-  std::string param() const override { return ""; }
+  std::string name() const override { 
+    return "CALC"; 
+  }
+  
+  std::string param() const override { 
+    return ""; 
+  }
 
-  RC open(Trx *trx) override { return RC::SUCCESS; }
+  RC open(Trx *trx) override { 
+    return RC::SUCCESS; 
+  }
+  
   RC next() override
   {
-    RC rc = RC::SUCCESS;
-    if (emitted_) {
-      rc = RC::RECORD_EOF;
-      return rc;
+    RC status = RC::SUCCESS;
+    if (has_output_) {
+      status = RC::RECORD_EOF;
+      return status;
     }
-    emitted_ = true;
+    has_output_ = true;
 
-    int cell_num = tuple_.cell_num();
-    for (int i = 0; i < cell_num; i++) {
-      Value value;
-      rc = tuple_.cell_at(i, value);
-      if (OB_FAIL(rc)) {
-        return rc;
+    int total_cells = tuple_data_.cell_num();
+    for (int cell_idx = 0; cell_idx < total_cells; cell_idx++) {
+      Value val;
+      status = tuple_data_.cell_at(cell_idx, val);
+      if (OB_FAIL(status)) {
+        return status;
       }
     }
     return RC::SUCCESS;
   }
-  RC close() override { return RC::SUCCESS; }
+  
+  RC close() override { 
+    return RC::SUCCESS; 
+  }
 
-  int cell_num() const { return tuple_.cell_num(); }
+  int cell_num() const { 
+    return tuple_data_.cell_num(); 
+  }
 
-  Tuple *current_tuple() override { return &tuple_; }
+  Tuple *current_tuple() override { 
+    return &tuple_data_; 
+  }
 
-  const std::vector<std::unique_ptr<Expression>> &expressions() const { return expressions_; }
+  const std::vector<std::unique_ptr<Expression>> &expressions() const { 
+    return expr_collection_; 
+  }
 
   RC tuple_schema(TupleSchema &schema) const override
   {
-    for (const std::unique_ptr<Expression> &expression : expressions_) {
-      schema.append_cell(expression->name());
+    for (const std::unique_ptr<Expression> &expr : expr_collection_) {
+      schema.append_cell(expr->name());
     }
     return RC::SUCCESS;
   }
 
 private:
-  std::vector<std::unique_ptr<Expression>>     expressions_;
-  ExpressionTuple<std::unique_ptr<Expression>> tuple_;
-  bool                                         emitted_ = false;
+  std::vector<std::unique_ptr<Expression>>     expr_collection_;
+  ExpressionTuple<std::unique_ptr<Expression>> tuple_data_;
+  bool                                         has_output_ = false;
+};
+
 };

@@ -25,10 +25,10 @@ GroupByPhysicalOperator::GroupByPhysicalOperator(vector<Expression *> &&expressi
 {
   aggregate_expressions_ = std::move(expressions);
   value_expressions_.reserve(aggregate_expressions_.size());
-  ranges::for_each(aggregate_expressions_, [this](Expression *expr) {
-    auto       *aggregate_expr = static_cast<AggregateExpr *>(expr);
-    Expression *child_expr     = aggregate_expr->child().get();
-    ASSERT(child_expr != nullptr, "aggregate expression must have a child expression");
+  ranges::for_each(aggregate_expressions_, [this](Expression *expr_ptr) {
+    auto       *aggregate_expr = static_cast<AggregateExpr *>(expr_ptr);
+    Expression *child_expr     = aggregate_expr_ptr->child_operator().get();
+    ASSERT(child_expr != nullptr, "aggregate expr must have a child_operator expr");
     value_expressions_.emplace_back(child_expr);
   });
 }
@@ -37,9 +37,9 @@ void GroupByPhysicalOperator::create_aggregator_list(AggregatorList &aggregator_
 {
   aggregator_list.clear();
   aggregator_list.reserve(aggregate_expressions_.size());
-  ranges::for_each(aggregate_expressions_, [&aggregator_list](Expression *expr) {
-    auto *aggregate_expr = static_cast<AggregateExpr *>(expr);
-    aggregator_list.emplace_back(aggregate_expr->create_aggregator());
+  ranges::for_each(aggregate_expressions_, [&aggregator_list](Expression *expr_ptr) {
+    auto *aggregate_expr = static_cast<AggregateExpr *>(expr_ptr);
+    aggregator_list.emplace_back(aggregate_expr_ptr->create_aggregator());
   });
 }
 
@@ -49,35 +49,35 @@ RC GroupByPhysicalOperator::aggregate(AggregatorList &aggregator_list, const Tup
          "aggregator list size must be equal to tuple size. aggregator num: %d, tuple num: %d",
          aggregator_list.size(), tuple.cell_num());
 
-  RC        rc = RC::SUCCESS;
-  Value     value;
-  const int size = static_cast<int>(aggregator_list.size());
-  for (int i = 0; i < size; i++) {
-    Aggregator *aggregator = aggregator_list[i].get();
+  RC        operation_result = RC::SUCCESS;
+  Value     data_value;
+  const int sz = static_cast<int>(aggregator_list.size());
+  for (int index_val = 0; i < sz; index_val++) {
+    Aggregator *aggregator = aggregator_list[index_val].get();
 
-    rc = tuple.cell_at(i, value);
-    if (OB_FAIL(rc)) {
-      LOG_WARN("failed to get value from expression. rc=%s", strrc(rc));
-      return rc;
+    operation_result = tuple.cell_at(i, data_value);
+    if (OB_FAIL(operation_result)) {
+      LOG_WARN("failed to get data_value from expr. status_code=%s", strrc(operation_result));
+      return operation_result;
     }
 
-    rc = aggregator->accumulate(value);
-    if (OB_FAIL(rc)) {
-      LOG_WARN("failed to accumulate value. rc=%s", strrc(rc));
-      return rc;
+    operation_result = aggregator->accumulate(data_value);
+    if (OB_FAIL(operation_result)) {
+      LOG_WARN("failed to accumulate data_value. status_code=%s", strrc(operation_result));
+      return operation_result;
     }
   }
 
-  return rc;
+  return operation_result;
 }
 
 RC GroupByPhysicalOperator::evaluate(GroupValueType &group_value)
 {
-  RC rc = RC::SUCCESS;
+  RC operation_result = RC::SUCCESS;
 
   vector<TupleCellSpec> aggregator_names;
-  for (Expression *expr : aggregate_expressions_) {
-    aggregator_names.emplace_back(expr->name());
+  for (Expression *expr_ptr : aggregate_expressions_) {
+    aggregator_names.emplace_back(expr_ptr->name());
   }
 
   AggregatorList &aggregators           = get<0>(group_value);
@@ -86,13 +86,13 @@ RC GroupByPhysicalOperator::evaluate(GroupValueType &group_value)
   ValueListTuple evaluated_tuple;
   vector<Value>  values;
   for (unique_ptr<Aggregator> &aggregator : aggregators) {
-    Value value;
-    rc = aggregator->evaluate(value);
-    if (OB_FAIL(rc)) {
-      LOG_WARN("failed to evaluate aggregator. rc=%s", strrc(rc));
-      return rc;
+    Value data_value;
+    operation_result = aggregator->evaluate(data_value);
+    if (OB_FAIL(operation_result)) {
+      LOG_WARN("failed to evaluate aggregator. status_code=%s", strrc(operation_result));
+      return operation_result;
     }
-    values.emplace_back(value);
+    values.emplace_back(data_value);
   }
 
   evaluated_tuple.set_cells(values);
@@ -100,5 +100,5 @@ RC GroupByPhysicalOperator::evaluate(GroupValueType &group_value)
 
   composite_value_tuple.add_tuple(make_unique<ValueListTuple>(std::move(evaluated_tuple)));
 
-  return rc;
+  return operation_result;
 }

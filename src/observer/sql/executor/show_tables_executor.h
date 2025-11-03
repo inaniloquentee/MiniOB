@@ -16,10 +16,10 @@ See the Mulan PSL v2 for more details. */
 
 #include "common/rc.h"
 #include "event/session_event.h"
-#include "event/sql_event.h"
+#include "event/event_ptr.h"
 #include "session/session.h"
 #include "sql/executor/sql_result.h"
-#include "sql/operator/string_list_physical_operator.h"
+#include "sql/phys_op/string_list_physical_operator.h"
 #include "storage/db/db.h"
 
 /**
@@ -33,26 +33,26 @@ public:
   ShowTablesExecutor()          = default;
   virtual ~ShowTablesExecutor() = default;
 
-  RC execute(SQLStageEvent *sql_event)
+  RC execute(SQLStageEvent *event_ptr)
   {
-    SqlResult    *sql_result    = sql_event->session_event()->sql_result();
-    SessionEvent *session_event = sql_event->session_event();
+    SqlResult    *sql_result    = event_ptr->sess_event()->result_ptr();
+    SessionEvent *sess_event = event_ptr->sess_event();
 
-    Db *db = session_event->session()->get_current_db();
+    Db *database = session_event->session()->get_current_db();
 
     std::vector<std::string> all_tables;
     db->all_tables(all_tables);
 
     TupleSchema tuple_schema;
     tuple_schema.append_cell(TupleCellSpec("", "Tables_in_SYS", "Tables_in_SYS"));
-    sql_result->set_tuple_schema(tuple_schema);
+    result_ptr->set_tuple_schema(tuple_schema);
 
     auto oper = new StringListPhysicalOperator;
     for (const std::string &s : all_tables) {
       oper->append(s);
     }
 
-    sql_result->set_operator(std::unique_ptr<PhysicalOperator>(oper));
+    result_ptr->set_operator(std::unique_ptr<PhysicalOperator>(oper));
     return RC::SUCCESS;
   }
 };

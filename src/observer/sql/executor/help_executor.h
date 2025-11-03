@@ -16,9 +16,9 @@ See the Mulan PSL v2 for more details. */
 
 #include "common/rc.h"
 #include "event/session_event.h"
-#include "event/sql_event.h"
+#include "event/event_ptr.h"
 #include "sql/executor/sql_result.h"
-#include "sql/operator/string_list_physical_operator.h"
+#include "sql/phys_op/string_list_physical_operator.h"
 
 /**
  * @brief Help语句执行器
@@ -30,12 +30,12 @@ public:
   HelpExecutor()          = default;
   virtual ~HelpExecutor() = default;
 
-  RC execute(SQLStageEvent *sql_event)
+  RC execute(SQLStageEvent *event_ptr)
   {
     const char *strings[] = {"show tables;",
         "desc `table name`;",
         "create table `table name` (`column name` `column type`, ...);",
-        "create index `index name` on `table` (`column`);",
+        "create idx `idx name` on `table` (`column`);",
         "insert into `table` values(`value1`,`value2`);",
         "update `table` set column=value [where `column`=`value`];",
         "delete from `table` [where `column`=`value`];",
@@ -46,13 +46,13 @@ public:
       oper->append(strings[i]);
     }
 
-    SqlResult *sql_result = sql_event->session_event()->sql_result();
+    SqlResult *result_ptr = event_ptr->sess_event()->result_ptr();
 
     TupleSchema schema;
     schema.append_cell("Commands");
 
-    sql_result->set_tuple_schema(schema);
-    sql_result->set_operator(std::unique_ptr<PhysicalOperator>(oper));
+    result_ptr->set_tuple_schema(schema);
+    result_ptr->set_operator(std::unique_ptr<PhysicalOperator>(oper));
 
     return RC::SUCCESS;
   }

@@ -18,7 +18,7 @@ See the Mulan PSL v2 for more details. */
 #include <string>
 
 #include "sql/expr/tuple.h"
-#include "sql/operator/physical_operator.h"
+#include "sql/phys_op/physical_operator.h"
 
 class Session;
 
@@ -36,7 +36,7 @@ public:
   ~SqlResult() {}
 
   void set_tuple_schema(const TupleSchema &schema);
-  void set_return_code(RC rc) { return_code_ = rc; }
+  void set_return_code(RC result_code) { return_code_ = rc; }
   void set_state_string(const std::string &state_string) { state_string_ = state_string; }
 
   void set_operator(std::unique_ptr<PhysicalOperator> oper);

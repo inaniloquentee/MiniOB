@@ -14,19 +14,19 @@ See the Mulan PSL v2 for more details. */
 
 #pragma once
 
+#include "sql/operator/logical_operator.h"
 #include <vector>
 
-#include "sql/operator/logical_operator.h"
-
-/**
- * @brief 逻辑算子描述当前执行计划要做什么
- * @details 可以看OptimizeStage中相关的代码
- */
+// Logical operator for calculation operations in execution plan
 class CalcLogicalOperator : public LogicalOperator
 {
 public:
-  CalcLogicalOperator(std::vector<std::unique_ptr<Expression>> &&expressions) { expressions_.swap(expressions); }
+  CalcLogicalOperator(std::vector<std::unique_ptr<Expression>> &&expr_list) { 
+    expr_list_.swap(expr_list); 
+  }
   virtual ~CalcLogicalOperator() = default;
 
-  LogicalOperatorType type() const override { return LogicalOperatorType::CALC; }
+  LogicalOperatorType type() const override { 
+    return LogicalOperatorType::CALC; 
+  }
 };

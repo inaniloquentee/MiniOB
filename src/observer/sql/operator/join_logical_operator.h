@@ -16,18 +16,17 @@ See the Mulan PSL v2 for more details. */
 
 #include "sql/operator/logical_operator.h"
 
-/**
- * @brief 连接算子
- * @ingroup LogicalOperator
- * @details 连接算子，用于连接两个表。对应的物理算子或者实现，可能有NestedLoopJoin，HashJoin等等。
- */
+// Logical operator for join operations between tables
+// Physical implementations may include nested loop join, hash join, etc.
 class JoinLogicalOperator : public LogicalOperator
 {
 public:
   JoinLogicalOperator()          = default;
   virtual ~JoinLogicalOperator() = default;
 
-  LogicalOperatorType type() const override { return LogicalOperatorType::JOIN; }
+  LogicalOperatorType type() const override { 
+    return LogicalOperatorType::JOIN; 
+  }
 
 private:
 };

@@ -41,11 +41,11 @@ public:
    * @brief 对逻辑计划进行重写
    * @details 如果重写发生，change_made为true，否则为false。
    * 通常情况下如果改写发生改变，就会继续重写，直到没有改变为止。
-   * @param oper 逻辑计划
+   * @param operator_node 逻辑计划
    * @param change_made 当前是否有重写发生
    */
-  RC rewrite(std::unique_ptr<LogicalOperator> &oper, bool &change_made);
+  RC rewrite(std::unique_ptr<LogicalOperator> &operator_node, bool &change_made);
 
 private:
-  std::vector<std::unique_ptr<RewriteRule>> rewrite_rules_;
+  std::vector<std::unique_ptr<RewriteRule>> transformation_rules_;
 };

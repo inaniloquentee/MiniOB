@@ -4,6 +4,12 @@ You can use this software according to the terms and conditions of the Mulan PSL
 You may obtain a copy of Mulan PSL v2 at:
          http://license.coscl.org.cn/MulanPSL2
 THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+
+#include "common/value.h"
+#include <string>
+#include <vector>
+#include <memory>
+
 EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
 MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
 See the Mulan PSL v2 for more details. */
@@ -14,11 +20,7 @@ See the Mulan PSL v2 for more details. */
 
 #pragma once
 
-#include <string>
-#include <vector>
-#include <memory>
 
-#include "common/value.h"
 
 class Expression;
 /**
@@ -209,7 +211,7 @@ struct CreateTableSqlNode
   std::string                  relation_name;   ///< Relation name
   std::vector<AttrInfoSqlNode> attr_infos;      ///< attributes
   std::string                  storage_format;  ///< storage format
-  SubSelectSqlNode*               sub_select = nullptr;            ///< select stmt
+  SubSelectSqlNode*               sub_select = nullptr;            ///< select statement_ptr
 };
 
 /**

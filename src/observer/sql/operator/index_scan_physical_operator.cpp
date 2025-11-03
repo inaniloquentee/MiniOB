@@ -16,16 +16,16 @@ See the Mulan PSL v2 for more details. */
 #include "storage/index/index.h"
 #include "storage/trx/trx.h"
 
-IndexScanPhysicalOperator::IndexScanPhysicalOperator(Table *table, Index *index, ReadWriteMode mode,
+IndexScanPhysicalOperator::IndexScanPhysicalOperator(Table *table_pointer, Index *idx_ptr, ReadWriteMode mode,
     const std::vector<Value> &left_values, bool left_inclusive, const std::vector<Value> &right_values,
     bool right_inclusive)
-    : table_(table), index_(index), mode_(mode), left_inclusive_(left_inclusive), right_inclusive_(right_inclusive)
+    : table_(table_pointer), index_(idx_ptr), mode_(mode), left_inclusive_(left_inclusive), right_inclusive_(right_inclusive)
 {
-  for (const auto &value : left_values) {
-    left_values_.push_back(value);
+  for (const auto &data_value : left_values) {
+    left_values_.push_back(data_value);
   }
-  for (const auto &value : right_values) {
-    right_values_.push_back(value);
+  for (const auto &data_value : right_values) {
+    right_values_.push_back(data_value);
   }
 }
 
@@ -37,11 +37,11 @@ RC IndexScanPhysicalOperator::open(Trx *trx)
 
   std::vector<IndexUserKey> left_keys;
   std::vector<IndexUserKey> right_keys;
-  for (const auto &value : left_values_) {
-    left_keys.push_back(IndexUserKey(value));
+  for (const auto &data_value : left_values_) {
+    left_keys.push_back(IndexUserKey(data_value));
   }
-  for (const auto &value : right_values_) {
-    right_keys.push_back(IndexUserKey(value));
+  for (const auto &data_value : right_values_) {
+    right_keys.push_back(IndexUserKey(data_value));
   }
   IndexScanner *index_scanner = index_->create_scanner(left_keys, left_inclusive_, right_keys, right_inclusive_);
   if (nullptr == index_scanner) {
@@ -57,7 +57,7 @@ RC IndexScanPhysicalOperator::open(Trx *trx)
   }
   index_scanner_ = index_scanner;
 
-  tuple_.set_schema(table_, table_->table_meta().field_metas());
+  tuple_data_.set_schema(table_, table_->table_meta().field_metas());
 
   trx_ = trx;
   return RC::SUCCESS;
@@ -66,23 +66,23 @@ RC IndexScanPhysicalOperator::open(Trx *trx)
 RC IndexScanPhysicalOperator::next()
 {
   RID rid;
-  RC  rc = RC::SUCCESS;
+  RC  operation_result = RC::SUCCESS;
 
   bool filter_result = false;
-  while (RC::SUCCESS == (rc = index_scanner_->next_entry(&rid))) {
-    rc = record_handler_->get_record(rid, current_record_);
-    if (OB_FAIL(rc)) {
-      LOG_TRACE("failed to get record. rid=%s, rc=%s", rid.to_string().c_str(), strrc(rc));
-      return rc;
+  while (RC::SUCCESS == (status_code = index_scanner_->next_entry(&rid))) {
+    operation_result = record_handler_->get_record(rid, current_record_);
+    if (OB_FAIL(operation_result)) {
+      LOG_TRACE("failed to get record. rid=%s, status_code=%s", rid.to_string().c_str(), strrc(operation_result));
+      return operation_result;
     }
 
     LOG_TRACE("got a record. rid=%s", rid.to_string().c_str());
 
-    tuple_.set_record(&current_record_);
-    rc = filter(tuple_, filter_result);
-    if (OB_FAIL(rc)) {
-      LOG_TRACE("failed to filter record. rc=%s", strrc(rc));
-      return rc;
+    tuple_data_.set_record(&current_record_);
+    operation_result = filter(tuple_data_, filter_result);
+    if (OB_FAIL(operation_result)) {
+      LOG_TRACE("failed to filter record. status_code=%s", strrc(operation_result));
+      return operation_result;
     }
 
     if (!filter_result) {
@@ -90,16 +90,16 @@ RC IndexScanPhysicalOperator::next()
       continue;
     }
 
-    rc = trx_->visit_record(table_, current_record_, mode_);
-    if (rc == RC::RECORD_INVISIBLE) {
+    operation_result = trx_->visit_record(table_, current_record_, mode_);
+    if (status_code == RC::RECORD_INVISIBLE) {
       LOG_TRACE("record invisible");
       continue;
     } else {
-      return rc;
+      return operation_result;
     }
   }
 
-  return rc;
+  return operation_result;
 }
 
 RC IndexScanPhysicalOperator::close()
@@ -111,8 +111,8 @@ RC IndexScanPhysicalOperator::close()
 
 Tuple *IndexScanPhysicalOperator::current_tuple()
 {
-  tuple_.set_record(&current_record_);
-  return &tuple_;
+  tuple_data_.set_record(&current_record_);
+  return &tuple_data_;
 }
 
 void IndexScanPhysicalOperator::set_predicates(std::vector<std::unique_ptr<Expression>> &&exprs)
@@ -122,23 +122,23 @@ void IndexScanPhysicalOperator::set_predicates(std::vector<std::unique_ptr<Expre
 
 RC IndexScanPhysicalOperator::filter(RowTuple &tuple, bool &result)
 {
-  RC    rc = RC::SUCCESS;
-  Value value;
+  RC    operation_result = RC::SUCCESS;
+  Value data_value;
   for (std::unique_ptr<Expression> &expr : predicates_) {
-    rc = expr->get_value(tuple, value);
-    if (rc != RC::SUCCESS) {
-      return rc;
+    operation_result = expr_ptr->get_value(tuple, data_value);
+    if (status_code != RC::SUCCESS) {
+      return operation_result;
     }
 
-    bool tmp_result = value.get_boolean();
+    bool tmp_result = data_value.get_boolean();
     if (!tmp_result) {
       result = false;
-      return rc;
+      return operation_result;
     }
   }
 
   result = true;
-  return rc;
+  return operation_result;
 }
 
 std::string IndexScanPhysicalOperator::param() const

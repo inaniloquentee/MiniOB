@@ -14,7 +14,7 @@ See the Mulan PSL v2 for more details. */
 
 #pragma once
 
-#include "common/rc.h"
+#include "common/parse_result.h"
 
 class SQLStageEvent;
 
@@ -25,6 +25,6 @@ class SQLStageEvent;
 class ParseStage
 {
 public:
-  RC handle_request(SQLStageEvent *sql_event);
-  RC handle_view_request(SQLStageEvent *sql_event);
+  RC handle_request(SQLStageEvent *sql_event_obj);
+  RC handle_view_request(SQLStageEvent *sql_event_obj);
 };

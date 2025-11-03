@@ -16,7 +16,7 @@ See the Mulan PSL v2 for more details. */
 
 #include "common/rc.h"
 #include "event/session_event.h"
-#include "event/sql_event.h"
+#include "event/event_ptr.h"
 #include "session/session.h"
 #include "sql/stmt/set_variable_stmt.h"
 
@@ -30,7 +30,7 @@ public:
   SetVariableExecutor()          = default;
   virtual ~SetVariableExecutor() = default;
 
-  RC execute(SQLStageEvent *sql_event);
+  RC execute(SQLStageEvent *event_ptr);
 
 private:
   RC var_value_to_boolean(const Value &var_value, bool &bool_value) const;

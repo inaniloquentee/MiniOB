@@ -16,51 +16,57 @@ using namespace std;
 
 RC TableScanVecPhysicalOperator::open(Trx *trx)
 {
-  RC rc = table_->get_chunk_scanner(chunk_scanner_, trx, mode_);
-  if (rc != RC::SUCCESS) {
-    LOG_WARN("failed to get chunk scanner", strrc(rc));
-    return rc;
+  RC status = table_->get_chunk_scanner(chunk_scanner_, trx, mode_);
+  if (status != RC::SUCCESS) {
+    LOG_WARN("failed to get chunk scanner", strrc(status));
+    return status;
   }
-  // TODO: don't need to fetch all columns from record manager
-  for (int i = 0; i < table_->table_meta().field_num(); ++i) {
-    all_columns_.add_column(
-        make_unique<Column>(*table_->table_meta().field(i)), table_->table_meta().field(i)->field_id());
-    filterd_columns_.add_column(
-        make_unique<Column>(*table_->table_meta().field(i)), table_->table_meta().field(i)->field_id());
+  
+  // Prepare column structures for scanning
+  int field_count = table_->table_meta().field_num();
+  for (int field_idx = 0; field_idx < field_count; ++field_idx) {
+    const FieldMeta *field_meta = table_->table_meta().field(field_idx);
+    all_columns_.add_column(make_unique<Column>(*field_meta), field_meta->field_id());
+    filterd_columns_.add_column(make_unique<Column>(*field_meta), field_meta->field_id());
   }
-  return rc;
+  return status;
 }
 
 RC TableScanVecPhysicalOperator::next(Chunk &chunk)
 {
-  RC rc = RC::SUCCESS;
-
   all_columns_.reset_data();
   filterd_columns_.reset_data();
-  if (OB_SUCC(rc = chunk_scanner_.next_chunk(all_columns_))) {
-    select_.assign(all_columns_.rows(), 1);
-    if (predicates_.empty()) {
-      chunk.reference(all_columns_);
-    } else {
-      rc = filter(all_columns_);
-      if (rc != RC::SUCCESS) {
-        LOG_TRACE("filtered failed=%s", strrc(rc));
-        return rc;
-      }
-      // TODO: if all setted, it doesn't need to set one by one
-      for (int i = 0; i < all_columns_.rows(); i++) {
-        if (select_[i] == 0) {
-          continue;
-        }
-        for (int j = 0; j < all_columns_.column_num(); j++) {
-          filterd_columns_.column(j).append_one(
-              (char *)all_columns_.column(filterd_columns_.column_ids(j)).get_value(i).data());
-        }
-      }
-      chunk.reference(filterd_columns_);
-    }
+  
+  RC status = chunk_scanner_.next_chunk(all_columns_);
+  if (OB_FAIL(status)) {
+    return status;
   }
-  return rc;
+  
+  select_.assign(all_columns_.rows(), 1);
+  
+  if (predicates_.empty()) {
+    chunk.reference(all_columns_);
+  } else {
+    status = filter(all_columns_);
+    if (status != RC::SUCCESS) {
+      LOG_TRACE("filtered failed=%s", strrc(status));
+      return status;
+    }
+    
+    // Apply filter selection to output chunk
+    for (int row_idx = 0; row_idx < all_columns_.rows(); row_idx++) {
+      if (select_[row_idx] == 0) {
+        continue;
+      }
+      for (int col_idx = 0; col_idx < all_columns_.column_num(); col_idx++) {
+        int col_id = filterd_columns_.column_ids(col_idx);
+        filterd_columns_.column(col_idx).append_one(
+            (char *)all_columns_.column(col_id).get_value(row_idx).data());
+      }
+    }
+    chunk.reference(filterd_columns_);
+  }
+  return status;
 }
 
 RC TableScanVecPhysicalOperator::close() { return chunk_scanner_.close_scan(); }
@@ -74,12 +80,12 @@ void TableScanVecPhysicalOperator::set_predicates(vector<unique_ptr<Expression>>
 
 RC TableScanVecPhysicalOperator::filter(Chunk &chunk)
 {
-  RC rc = RC::SUCCESS;
-  for (unique_ptr<Expression> &expr : predicates_) {
-    rc = expr->eval(chunk, select_);
-    if (rc != RC::SUCCESS) {
-      return rc;
+  RC status = RC::SUCCESS;
+  for (unique_ptr<Expression> &predicate : predicates_) {
+    status = predicate->eval(chunk, select_);
+    if (status != RC::SUCCESS) {
+      return status;
     }
   }
-  return rc;
+  return status;
 }

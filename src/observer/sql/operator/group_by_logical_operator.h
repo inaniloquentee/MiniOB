@@ -20,17 +20,24 @@ class GroupByLogicalOperator : public LogicalOperator
 {
 public:
   GroupByLogicalOperator(
-      std::vector<std::unique_ptr<Expression>> &&group_by_exprs, 
-      std::vector<Expression *> &&expressions);
+      std::vector<std::unique_ptr<Expression>> &&grouping_exprs, 
+      std::vector<Expression *> &&output_exprs);
 
   virtual ~GroupByLogicalOperator() = default;
 
-  LogicalOperatorType type() const override { return LogicalOperatorType::GROUP_BY; }
+  LogicalOperatorType type() const override { 
+    return LogicalOperatorType::GROUP_BY; 
+  }
 
-  auto &group_by_expressions() { return group_by_expressions_; }
-  auto &aggregate_expressions() { return aggregate_expressions_; }
+  auto &group_by_expressions() { 
+    return grouping_exprs_; 
+  }
+  
+  auto &aggregate_expressions() { 
+    return output_exprs_; 
+  }
 
 private:
-  std::vector<std::unique_ptr<Expression>> group_by_expressions_;
-  std::vector<Expression *>                aggregate_expressions_;  ///< 输出的表达式，可能包含聚合函数
+  std::vector<std::unique_ptr<Expression>> grouping_exprs_;
+  std::vector<Expression *>                output_exprs_;
 };

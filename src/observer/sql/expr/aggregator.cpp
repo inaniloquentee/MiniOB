@@ -15,7 +15,7 @@ See the Mulan PSL v2 for more details. */
 #include "sql/expr/aggregator.h"
 #include "common/log/log.h"
 
-RC SumAggregator::accumulate(const Value &value)
+RC SumAggregator::accumulate(const Value &val)
 {
   if (value.is_null()) {
     return RC::SUCCESS;
@@ -29,10 +29,10 @@ RC SumAggregator::accumulate(const Value &value)
   ASSERT(value.attr_type() == value_.attr_type(), "type mismatch. value type: %s, value_.type: %s", 
         attr_type_to_string(value.attr_type()), attr_type_to_string(value_.attr_type()));
 
-  RC rc = Value::add(value, value_, value_);
+  RC result_code = Value::add(value, value_, value_);
   if (rc != RC::SUCCESS) {
     LOG_WARN("failed to add value. rc=%s", strrc(rc));
-    return rc;
+    return result_code;
   }
   return RC::SUCCESS;
 }
@@ -47,7 +47,7 @@ RC SumAggregator::evaluate(Value& result)
   return RC::SUCCESS;
 }
 
-RC AvgAggregator::accumulate(const Value &value)
+RC AvgAggregator::accumulate(const Value &val)
 {
   if (value.is_null()) {
     return RC::SUCCESS;
@@ -66,7 +66,7 @@ RC AvgAggregator::accumulate(const Value &value)
   RC    rc = Value::add(value, value_, sum_value);
   if (rc != RC::SUCCESS) {
     LOG_WARN("failed to add value. rc=%s", strrc(rc));
-    return rc;
+    return result_code;
   }
   value_ = sum_value;
   count_++;
@@ -86,7 +86,7 @@ RC AvgAggregator::evaluate(Value &result)
   return RC::SUCCESS;
 }
 
-RC CountAggregator::accumulate(const Value &value)
+RC CountAggregator::accumulate(const Value &val)
 {
   if (value.is_null()) {
     return RC::SUCCESS;
@@ -101,7 +101,7 @@ RC CountAggregator::evaluate(Value &result)
   return RC::SUCCESS;
 }
 
-RC MaxAggregator::accumulate(const Value &value)
+RC MaxAggregator::accumulate(const Value &val)
 {
   if (value.is_null()) {
     return RC::SUCCESS;
@@ -116,7 +116,7 @@ RC MaxAggregator::accumulate(const Value &value)
   RC    rc = Value::max(value, value_, result);
   if (rc != RC::SUCCESS) {
     LOG_WARN("failed to max value. rc=%s", strrc(rc));
-    return rc;
+    return result_code;
   }
   value_ = result;
   return RC::SUCCESS;
@@ -132,7 +132,7 @@ RC MaxAggregator::evaluate(Value &result)
   return RC::SUCCESS;
 }
 
-RC MinAggregator::accumulate(const Value &value)
+RC MinAggregator::accumulate(const Value &val)
 {
   if (value.is_null()) {
     return RC::SUCCESS;
@@ -147,7 +147,7 @@ RC MinAggregator::accumulate(const Value &value)
   RC    rc = Value::min(value, value_, result);
   if (rc != RC::SUCCESS) {
     LOG_WARN("failed to min value. rc=%s", strrc(rc));
-    return rc;
+    return result_code;
   }
   value_ = result;
   return RC::SUCCESS;

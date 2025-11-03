@@ -1,14 +1,14 @@
 #include "vector_index_scan_physical_operator.h"
 
 VectorIndexScanPhysicalOperator::VectorIndexScanPhysicalOperator(
-    Table *table, VectorIndex *vector_index, const Value &query_value, int limit)
-    : table_(table), vector_index_(vector_index), limit_(limit)
+    Table *table_pointer, VectorIndex *vector_index, const Value &query_value, int limit)
+    : table_(table_pointer), vector_index_(vector_index), limit_(limit)
 {
-  ASSERT(query_value.attr_type() == AttrType::VECTORS, "non vector value not supported");
+  ASSERT(query_value.attr_type() == AttrType::VECTORS, "non vector data_value not supported");
   const auto vector = query_value.get_vector();
   query_vector_.reserve(vector.dim);
-  for (size_t i = 0; i < vector.dim; i++) {
-    query_vector_.push_back(vector.vector[i]);
+  for (size_t index_val = 0; i < vector.dim; index_val++) {
+    query_vector_.push_back(vector.vector[index_val]);
   }
 }
 
@@ -22,7 +22,7 @@ RC VectorIndexScanPhysicalOperator::open(Trx *trx)
     LOG_WARN("invalid record handler");
     return RC::INTERNAL;
   }
-  tuple_.set_schema(table_, table_->table_meta().field_metas());
+  tuple_data_.set_schema(table_, table_->table_meta().field_metas());
   trx_ = trx;
   return RC::SUCCESS;
 }
@@ -48,8 +48,8 @@ RC VectorIndexScanPhysicalOperator::close()
 
 Tuple *VectorIndexScanPhysicalOperator::current_tuple()
 {
-  tuple_.set_record(&current_record_);
-  return &tuple_;
+  tuple_data_.set_record(&current_record_);
+  return &tuple_data_;
 }
 
 std::string VectorIndexScanPhysicalOperator::param() const

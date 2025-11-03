@@ -6,5 +6,5 @@ class SQLStageEvent;
 
 class DropTableExecutor {
 public:
-    RC execute(SQLStageEvent* sql_event);
+    RC execute(SQLStageEvent* event_ptr);
 };

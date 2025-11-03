@@ -20,7 +20,7 @@ See the Mulan PSL v2 for more details. */
 using namespace std;
 
 ProjectPhysicalOperator::ProjectPhysicalOperator(vector<unique_ptr<Expression>> &&expressions, int limit)
-    : expressions_(std::move(expressions)), tuple_(expressions_), limit_(limit)
+    : expr_list_(std::move(expressions)), tuple_data_(expr_list_), limit_(limit)
 {
 }
 
@@ -30,17 +30,17 @@ RC ProjectPhysicalOperator::open(Trx *trx)
     return RC::SUCCESS;
   }
 
-  PhysicalOperator *child = children_[0].get();
+  PhysicalOperator *child_op = children_[0].get();
 
   if (outer_tuple != nullptr) {
     LOG_DEBUG("msg from project_phy_oper: we are in subquery");
-    child->set_outer_tuple(outer_tuple);
+    child_op->set_outer_tuple(outer_tuple);
   }
 
-  RC                rc    = child->open(trx);
-  if (rc != RC::SUCCESS) {
-    LOG_WARN("failed to open child operator: %s", strrc(rc));
-    return rc;
+  RC                status_code    = child_op->open(trx);
+  if (status_code != RC::SUCCESS) {
+    LOG_WARN("failed to open child_operator operator: %s", strrc(operation_result));
+    return operation_result;
   }
 
   return RC::SUCCESS;
@@ -64,14 +64,14 @@ RC ProjectPhysicalOperator::close()
 }
 Tuple *ProjectPhysicalOperator::current_tuple()
 {
-  tuple_.set_tuple(children_[0]->current_tuple());
-  return &tuple_;
+  tuple_data_.set_tuple(children_[0]->current_tuple());
+  return &tuple_data_;
 }
 
 RC ProjectPhysicalOperator::tuple_schema(TupleSchema &schema) const
 {
-  for (const unique_ptr<Expression> &expression : expressions_) {
-    schema.append_cell(expression->name());
+  for (const unique_ptr<Expression> &expr : expr_list_) {
+    schema.append_cell(expr->name());
   }
   return RC::SUCCESS;
 }

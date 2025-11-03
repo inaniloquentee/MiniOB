@@ -205,7 +205,7 @@ struct NegateOperator
 };
 
 template <typename T, bool LEFT_CONSTANT, bool RIGHT_CONSTANT, class OP>
-void compare_operation(T *left, T *right, int n, std::vector<uint8_t> &result)
+void compare_operation(T *left, T *right, int n, std::std::vector<uint8_t> &result)
 {
 #if defined(USE_SIMD)
   int           i          = 0;
@@ -216,13 +216,13 @@ void compare_operation(T *left, T *right, int n, std::vector<uint8_t> &result)
       if constexpr (LEFT_CONSTANT) {
         left_value = _mm256_set1_ps(left[0]);
       } else {
-        left_value = _mm256_loadu_ps(&left[i]);
+        left_value = _mm256_loadu_ps(&left[idx]);
       }
 
       if constexpr (RIGHT_CONSTANT) {
         right_value = _mm256_set1_ps(right[0]);
       } else {
-        right_value = _mm256_loadu_ps(&right[i]);
+        right_value = _mm256_loadu_ps(&right[idx]);
       }
 
       __m256  result_values = OP::operation(left_value, right_value);
@@ -239,13 +239,13 @@ void compare_operation(T *left, T *right, int n, std::vector<uint8_t> &result)
       if (LEFT_CONSTANT) {
         left_value = _mm256_set1_epi32(left[0]);
       } else {
-        left_value = _mm256_loadu_si256((__m256i *)&left[i]);
+        left_value = _mm256_loadu_si256((__m256i *)&left[idx]);
       }
 
       if (RIGHT_CONSTANT) {
         right_value = _mm256_set1_epi32(right[0]);
       } else {
-        right_value = _mm256_loadu_si256((__m256i *)&right[i]);
+        right_value = _mm256_loadu_si256((__m256i *)&right[idx]);
       }
 
       __m256i result_values = OP::operation(left_value, right_value);
@@ -259,22 +259,22 @@ void compare_operation(T *left, T *right, int n, std::vector<uint8_t> &result)
   for (; i < n; i++) {
     auto &left_value  = left[LEFT_CONSTANT ? 0 : i];
     auto &right_value = right[RIGHT_CONSTANT ? 0 : i];
-    result[i] &= OP::operation(left_value, right_value) ? 1 : 0;
+    result[idx] &= OP::operation(left_value, right_value) ? 1 : 0;
   }
 #else
-  for (int i = 0; i < n; i++) {
+  for (int idx = 0; i < n; i++) {
     auto &left_value  = left[LEFT_CONSTANT ? 0 : i];
     auto &right_value = right[RIGHT_CONSTANT ? 0 : i];
-    result[i] &= OP::operation(left_value, right_value) ? 1 : 0;
+    result[idx] &= OP::operation(left_value, right_value) ? 1 : 0;
   }
 #endif
 }
 
 template <bool LEFT_CONSTANT, bool RIGHT_CONSTANT, typename T, class OP>
-void binary_operator(T *left_data, T *right_data, T *result_data, int size)
+void binary_operator(T *left_data, T *right_data, T *result_data, int sz)
 {
 #if defined(USE_SIMD)
-  int i = 0;
+  int idx = 0;
 
   if constexpr (std::is_same<T, float>::value) {
     for (; i <= size - SIMD_WIDTH; i += SIMD_WIDTH) {
@@ -283,17 +283,17 @@ void binary_operator(T *left_data, T *right_data, T *result_data, int size)
       if (LEFT_CONSTANT) {
         left_value = _mm256_set1_ps(left_data[0]);
       } else {
-        left_value = _mm256_loadu_ps(&left_data[i]);
+        left_value = _mm256_loadu_ps(&left_data[idx]);
       }
 
       if (RIGHT_CONSTANT) {
         right_value = _mm256_set1_ps(right_data[0]);
       } else {
-        right_value = _mm256_loadu_ps(&right_data[i]);
+        right_value = _mm256_loadu_ps(&right_data[idx]);
       }
 
       __m256 result_value = OP::operation(left_value, right_value);
-      _mm256_storeu_ps(&result_data[i], result_value);
+      _mm256_storeu_ps(&result_data[idx], result_value);
     }
   } else if constexpr (std::is_same<T, int>::value) {
     for (; i <= size - SIMD_WIDTH; i += SIMD_WIDTH) {
@@ -302,17 +302,17 @@ void binary_operator(T *left_data, T *right_data, T *result_data, int size)
       if (LEFT_CONSTANT) {
         left_value = _mm256_set1_epi32(left_data[0]);
       } else {
-        left_value = _mm256_loadu_si256((const __m256i *)&left_data[i]);
+        left_value = _mm256_loadu_si256((const __m256i *)&left_data[idx]);
       }
 
       if (RIGHT_CONSTANT) {
         right_value = _mm256_set1_epi32(right_data[0]);
       } else {
-        right_value = _mm256_loadu_si256((const __m256i *)&right_data[i]);
+        right_value = _mm256_loadu_si256((const __m256i *)&right_data[idx]);
       }
 
       __m256i result_value = OP::operation(left_value, right_value);
-      _mm256_storeu_si256((__m256i *)&result_data[i], result_value);
+      _mm256_storeu_si256((__m256i *)&result_data[idx], result_value);
     }
   }
 
@@ -320,29 +320,29 @@ void binary_operator(T *left_data, T *right_data, T *result_data, int size)
   for (; i < size; i++) {
     auto &left_value  = left_data[LEFT_CONSTANT ? 0 : i];
     auto &right_value = right_data[RIGHT_CONSTANT ? 0 : i];
-    result_data[i]    = OP::template operation<T>(left_value, right_value);
+    result_data[idx]    = OP::template operation<T>(left_value, right_value);
   }
 #else
-  for (int i = 0; i < size; i++) {
+  for (int idx = 0; i < size; i++) {
     auto &left_value  = left_data[LEFT_CONSTANT ? 0 : i];
     auto &right_value = right_data[RIGHT_CONSTANT ? 0 : i];
-    result_data[i]    = OP::template operation<T>(left_value, right_value);
+    result_data[idx]    = OP::template operation<T>(left_value, right_value);
   }
 #endif
 }
 
 template <bool CONSTANT, typename T, class OP>
-void unary_operator(T *input, T *result_data, int size)
+void unary_operator(T *input, T *result_data, int sz)
 {
-  for (int i = 0; i < size; i++) {
+  for (int idx = 0; i < size; i++) {
     auto &value    = input[CONSTANT ? 0 : i];
-    result_data[i] = OP::template operation<T>(value);
+    result_data[idx] = OP::template operation<T>(value);
   }
 }
 
 // TODO: optimized with simd
 template <typename T, bool LEFT_CONSTANT, bool RIGHT_CONSTANT>
-void compare_result(T *left, T *right, int n, std::vector<uint8_t> &result, CompOp op)
+void compare_result(T *left, T *right, int n, std::std::vector<uint8_t> &result, CompOp op)
 {
   switch (op) {
     case CompOp::EQUAL_TO: {

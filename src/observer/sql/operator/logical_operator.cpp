@@ -16,22 +16,19 @@ See the Mulan PSL v2 for more details. */
 
 LogicalOperator::~LogicalOperator() {}
 
-void LogicalOperator::add_child(std::unique_ptr<LogicalOperator> oper) { children_.emplace_back(std::move(oper)); }
+void LogicalOperator::add_child(std::unique_ptr<LogicalOperator> operator_ptr) 
+{ 
+  children_.push_back(std::move(operator_ptr)); 
+}
+
 bool LogicalOperator::can_generate_vectorized_operator(const LogicalOperatorType &type)
 {
-    bool bool_ret = false;
-    switch (type)
-    {
-    case LogicalOperatorType::CALC:
-    case LogicalOperatorType::DELETE:
-    case LogicalOperatorType::INSERT:
-        bool_ret = false;
-        break;
-    
-    default:
-        bool_ret = true;
-        break;
+    // Check if vectorized execution is supported for given operator type
+    if (type == LogicalOperatorType::CALC || 
+        type == LogicalOperatorType::DELETE || 
+        type == LogicalOperatorType::INSERT) {
+        return false;
     }
-    return bool_ret;
+    return true;
 }
 

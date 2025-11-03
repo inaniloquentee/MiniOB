@@ -12,17 +12,16 @@ See the Mulan PSL v2 for more details. */
 // Created by WangYunlai on 2024/05/30.
 //
 
-#include <memory>
-
-#include "common/log/log.h"
 #include "sql/operator/group_by_logical_operator.h"
-#include "sql/expr/expression.h"
+#include "sql/expr/expr.h"
+#include "common/log/log.h"
+#include <memory>
 
 using namespace std;
 
-GroupByLogicalOperator::GroupByLogicalOperator(vector<unique_ptr<Expression>> &&group_by_exprs,
-                                               vector<Expression *> &&expressions)
+GroupByLogicalOperator::GroupByLogicalOperator(vector<unique_ptr<Expression>> &&grouping_exprs,
+                                               vector<Expression *> &&output_exprs)
 {
-  group_by_expressions_ = std::move(group_by_exprs);
-  aggregate_expressions_ = std::move(expressions);
+  grouping_exprs_ = std::move(grouping_exprs);
+  output_exprs_ = std::move(output_exprs);
 }

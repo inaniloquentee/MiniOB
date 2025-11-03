@@ -19,9 +19,9 @@ See the Mulan PSL v2 for more details. */
 
 #include "common/log/log.h"
 #include "event/session_event.h"
-#include "event/sql_event.h"
+#include "event/event_ptr.h"
 #include "sql/executor/command_executor.h"
-#include "sql/operator/calc_physical_operator.h"
+#include "sql/phys_op/calc_physical_operator.h"
 #include "sql/stmt/select_stmt.h"
 #include "sql/stmt/stmt.h"
 #include "storage/default/default_handler.h"
@@ -29,36 +29,36 @@ See the Mulan PSL v2 for more details. */
 using namespace std;
 using namespace common;
 
-RC ExecuteStage::handle_request(SQLStageEvent *sql_event)
+RC ExecuteStage::handle_request(SQLStageEvent *event_ptr)
 {
-  RC rc = RC::SUCCESS;
+  RC result_code = RC::SUCCESS;
 
-  const unique_ptr<PhysicalOperator> &physical_operator = sql_event->physical_operator();
-  if (physical_operator != nullptr) {
-    return handle_request_with_physical_operator(sql_event);
+  const unique_ptr<PhysicalOperator> &phys_op = event_ptr->physical_operator();
+  if (phys_op != nullptr) {
+    return handle_request_with_physical_operator(event_ptr);
   }
 
-  SessionEvent *session_event = sql_event->session_event();
+  SessionEvent *sess_event = event_ptr->sess_event();
 
-  Stmt *stmt = sql_event->stmt();
-  if (stmt != nullptr) {
-    CommandExecutor command_executor;
-    rc = command_executor.execute(sql_event);
-    session_event->sql_result()->set_return_code(rc);
+  Stmt *statement_ptr = event_ptr->stmt();
+  if (statement_ptr != nullptr) {
+    CommandExecutor cmd_executor;
+    result_code = cmd_executor.execute(event_ptr);
+    sess_event->result_ptr()->set_return_code(result_code);
   } else {
     return RC::INTERNAL;
   }
-  return rc;
+  return result_code;
 }
 
-RC ExecuteStage::handle_request_with_physical_operator(SQLStageEvent *sql_event)
+RC ExecuteStage::handle_request_with_physical_operator(SQLStageEvent *event_ptr)
 {
-  RC rc = RC::SUCCESS;
+  RC result_code = RC::SUCCESS;
 
-  unique_ptr<PhysicalOperator> &physical_operator = sql_event->physical_operator();
-  ASSERT(physical_operator != nullptr, "physical operator should not be null");
+  unique_ptr<PhysicalOperator> &phys_op = event_ptr->physical_operator();
+  ASSERT(phys_op != nullptr, "physical phys_op should not be null");
 
-  SqlResult *sql_result = sql_event->session_event()->sql_result();
-  sql_result->set_operator(std::move(physical_operator));
-  return rc;
+  SqlResult *result_ptr = event_ptr->sess_event()->result_ptr();
+  result_ptr->set_operator(std::move(phys_op));
+  return result_code;
 }

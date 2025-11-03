@@ -10,12 +10,12 @@ See the Mulan PSL v2 for more details. */
 
 #include "sql/executor/set_variable_executor.h"
 
-RC SetVariableExecutor::execute(SQLStageEvent *sql_event)
+RC SetVariableExecutor::execute(SQLStageEvent *event_ptr)
 {
-    RC rc = RC::SUCCESS;
+    RC result_code = RC::SUCCESS;
 
-    Session         *session = sql_event->session_event()->session();
-    SetVariableStmt *stmt    = (SetVariableStmt *)sql_event->stmt();
+    Session         *session = event_ptr->sess_event()->session();
+    SetVariableStmt *stmt    = (SetVariableStmt *)event_ptr->stmt();
 
     const char  *var_name  = stmt->var_name();
     const Value &var_value = stmt->var_value();
@@ -28,24 +28,24 @@ RC SetVariableExecutor::execute(SQLStageEvent *sql_event)
       }
     } else if (strcasecmp(var_name, "execution_mode") == 0) {
       ExecutionMode  execution_mode = ExecutionMode::UNKNOWN_MODE;
-      rc = get_execution_mode(var_value, execution_mode);
+      result_code = get_execution_mode(var_value, execution_mode);
       if (rc == RC::SUCCESS && execution_mode != ExecutionMode::UNKNOWN_MODE) {
         session->set_execution_mode(execution_mode);
       } else {
-        rc = RC::INVALID_ARGUMENT;
+        result_code = RC::INVALID_ARGUMENT;
       }
     } else if (strcasecmp(var_name, "NAMES") == 0) {
       // nop
     } else {
-      rc = RC::VARIABLE_NOT_EXISTS;
+      result_code = RC::VARIABLE_NOT_EXISTS;
     }
 
-    return rc;
+    return result_code;
 }
 
 RC SetVariableExecutor::var_value_to_boolean(const Value &var_value, bool &bool_value) const
 {
-    RC rc = RC::SUCCESS;
+    RC result_code = RC::SUCCESS;
 
     if (var_value.attr_type() == AttrType::BOOLEANS) {
       bool_value = var_value.get_boolean();
@@ -62,25 +62,25 @@ RC SetVariableExecutor::var_value_to_boolean(const Value &var_value, bool &bool_
       for (size_t i = 0; i < sizeof(true_strings) / sizeof(true_strings[0]); i++) {
         if (strcasecmp(var_value.get_string().c_str(), true_strings[i].c_str()) == 0) {
           bool_value = true;
-          return rc;
+          return result_code;
         }
       }
 
       for (size_t i = 0; i < sizeof(false_strings) / sizeof(false_strings[0]); i++) {
         if (strcasecmp(var_value.get_string().c_str(), false_strings[i].c_str()) == 0) {
           bool_value = false;
-          return rc;
+          return result_code;
         }
       }
-      rc = RC::VARIABLE_NOT_VALID;
+      result_code = RC::VARIABLE_NOT_VALID;
     }
 
-    return rc;
+    return result_code;
 }
 
 RC SetVariableExecutor::get_execution_mode(const Value &var_value, ExecutionMode &execution_mode) const
 {
-    RC rc = RC::SUCCESS;
+    RC result_code = RC::SUCCESS;
   
     if (var_value.attr_type() == AttrType::CHARS) {
       if (strcasecmp(var_value.get_string().c_str(), "TUPLE_ITERATOR") == 0) {
@@ -89,12 +89,12 @@ RC SetVariableExecutor::get_execution_mode(const Value &var_value, ExecutionMode
         execution_mode = ExecutionMode::CHUNK_ITERATOR;
       } else {
         execution_mode = ExecutionMode::UNKNOWN_MODE;
-        rc = RC::VARIABLE_NOT_VALID;
+        result_code = RC::VARIABLE_NOT_VALID;
       }
     } else  {
       execution_mode = ExecutionMode::UNKNOWN_MODE;
-      rc = RC::VARIABLE_NOT_VALID;
+      result_code = RC::VARIABLE_NOT_VALID;
     }
 
-    return rc;
+    return result_code;
 }

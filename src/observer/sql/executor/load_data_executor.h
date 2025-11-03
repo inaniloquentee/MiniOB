@@ -30,8 +30,8 @@ public:
   LoadDataExecutor()          = default;
   virtual ~LoadDataExecutor() = default;
 
-  RC execute(SQLStageEvent *sql_event);
+  RC execute(SQLStageEvent *event_ptr);
 
 private:
-  void load_data(Table *table, const char *file_name, SqlResult *sql_result);
+  void load_data(Table *target_tbl, const char *data_file, SqlResult *result_ptr);
 };

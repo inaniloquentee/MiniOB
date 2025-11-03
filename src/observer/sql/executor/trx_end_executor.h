@@ -16,7 +16,7 @@ See the Mulan PSL v2 for more details. */
 
 #include "common/rc.h"
 #include "event/session_event.h"
-#include "event/sql_event.h"
+#include "event/event_ptr.h"
 #include "session/session.h"
 #include "sql/stmt/stmt.h"
 #include "storage/trx/trx.h"
@@ -31,10 +31,10 @@ public:
   TrxEndExecutor()          = default;
   virtual ~TrxEndExecutor() = default;
 
-  RC execute(SQLStageEvent *sql_event)
+  RC execute(SQLStageEvent *event_ptr)
   {
-    Stmt         *stmt          = sql_event->stmt();
-    SessionEvent *session_event = sql_event->session_event();
+    Stmt         *stmt          = event_ptr->stmt();
+    SessionEvent *sess_event = event_ptr->sess_event();
 
     Session *session = session_event->session();
     session->set_trx_multi_operation_mode(false);

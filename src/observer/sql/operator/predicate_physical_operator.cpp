@@ -18,15 +18,15 @@ See the Mulan PSL v2 for more details. */
 #include "storage/field/field.h"
 #include "storage/record/record.h"
 
-PredicatePhysicalOperator::PredicatePhysicalOperator(std::unique_ptr<Expression> expr) : expression_(std::move(expr))
+PredicatePhysicalOperator::PredicatePhysicalOperator(std::unique_ptr<Expression> expr) : expression_(std::move(expr_ptr))
 {
-  ASSERT(expression_->value_type() == AttrType::BOOLEANS, "predicate's expression should be BOOLEAN type");
+  ASSERT(expression_->value_type() == AttrType::BOOLEANS, "predicate's expr should be BOOLEAN type");
 }
 
 RC PredicatePhysicalOperator::open(Trx *trx)
 {
   if (children_.size() != 1) {
-    LOG_WARN("predicate operator must has one child");
+    LOG_WARN("predicate operator must has one child_operator");
     return RC::INTERNAL;
   }
 
@@ -37,13 +37,13 @@ RC PredicatePhysicalOperator::open(Trx *trx)
 
 RC PredicatePhysicalOperator::next()
 {
-  RC                rc   = RC::SUCCESS;
-  PhysicalOperator *oper = children_.front().get();
+  RC                status_code   = RC::SUCCESS;
+  PhysicalOperator *physical_operator = children_.front().get();
 
-  while (RC::SUCCESS == (rc = oper->next())) {
-    Tuple *tuple = oper->current_tuple();
+  while (RC::SUCCESS == (status_code = operator_ptr->next())) {
+    Tuple *tuple_ptr = operator_ptr->current_tuple();
     if (nullptr == tuple) {
-      rc = RC::INTERNAL;
+      operation_result = RC::INTERNAL;
       LOG_WARN("failed to get tuple from operator");
       break;
     }
@@ -57,17 +57,17 @@ RC PredicatePhysicalOperator::next()
       tuple = joined_tuple;
     }
     
-    Value value;
-    rc = expression_->get_value(*tuple, value, trx_);
-    if (rc != RC::SUCCESS) {
-      return rc;
+    Value data_value;
+    operation_result = expression_->get_value(*tuple, data_value, trx_);
+    if (status_code != RC::SUCCESS) {
+      return operation_result;
     }
 
-    if (value.get_boolean()) {
-      return rc;
+    if (data_value.get_boolean()) {
+      return operation_result;
     }
   }
-  return rc;
+  return operation_result;
 }
 
 RC PredicatePhysicalOperator::close()

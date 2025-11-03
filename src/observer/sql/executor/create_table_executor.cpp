@@ -16,31 +16,31 @@ See the Mulan PSL v2 for more details. */
 
 #include "common/log/log.h"
 #include "event/session_event.h"
-#include "event/sql_event.h"
+#include "event/event_ptr.h"
 #include "session/session.h"
 #include "sql/stmt/create_table_stmt.h"
 #include "storage/db/db.h"
 
-RC CreateTableExecutor::execute(SQLStageEvent *sql_event)
+RC CreateTableExecutor::execute(SQLStageEvent *event_ptr)
 {
-  Stmt    *stmt    = sql_event->stmt();
-  Session *session = sql_event->session_event()->session();
+  Stmt    *stmt    = event_ptr->stmt();
+  Session *session = event_ptr->sess_event()->session();
   ASSERT(stmt->type() == StmtType::CREATE_TABLE,
       "create table executor can not run this command: %d",
       static_cast<int>(stmt->type()));
 
   CreateTableStmt *create_table_stmt = static_cast<CreateTableStmt *>(stmt);
 
-  const char *table_name = create_table_stmt->table_name().c_str();
+  const char *relation_name = create_table_stmt->relation_name().c_str();
 
-  RC rc = RC::SUCCESS;
+  RC result_code = RC::SUCCESS;
 
   if (create_table_stmt->physical_operator() != nullptr) {
     size_t size_ = 0;
     // create-table-select
     if (!create_table_stmt->attr_infos().empty()) {
       // 指定了字段信息
-      rc = session->get_current_db()->create_table(table_name, create_table_stmt->attr_infos(), create_table_stmt->storage_format());
+      result_code = session->get_current_db()->create_table(relation_name, create_table_stmt->attr_infos(), create_table_stmt->storage_format());
       size_ = create_table_stmt->attr_infos().size();
     } else {
       std::vector<AttrInfoSqlNode> attr_infos;
@@ -59,13 +59,13 @@ RC CreateTableExecutor::execute(SQLStageEvent *sql_event)
         attr_infos.push_back(attr_info);
       }
       size_ = attr_infos.size();
-      rc = session->get_current_db()->create_table(table_name, attr_infos, create_table_stmt->storage_format());
+      result_code = session->get_current_db()->create_table(relation_name, attr_infos, create_table_stmt->storage_format());
     }
 
     // 开始插入数据
     Trx *trx = session->current_trx();
-    rc = create_table_stmt->physical_operator()->open(session->current_trx());
-    Table *table_ = session->get_current_db()->find_table(table_name);
+    result_code = create_table_stmt->physical_operator()->open(session->current_trx());
+    Table *table_ = session->get_current_db()->find_table(relation_name);
     while (create_table_stmt->physical_operator()->next() == RC::SUCCESS) {
       Tuple *tuple = create_table_stmt->physical_operator()->current_tuple();
       Record record;
@@ -75,12 +75,12 @@ RC CreateTableExecutor::execute(SQLStageEvent *sql_event)
         tuple->cell_at(i, value);
         values_.push_back(value);
       }
-      rc = table_->make_record(static_cast<int>(values_.size()), values_.data(), record);
+      result_code = table_->make_record(static_cast<int>(values_.size()), values_.data(), record);
       if (rc != RC::SUCCESS) {
         LOG_WARN("failed to make record. rc=%s", strrc(rc));
-        return rc;
+        return result_code;
       }
-      rc = trx->insert_record(table_, record);
+      result_code = trx->insert_record(table_, record);
       if (rc != RC::SUCCESS) {
         LOG_WARN("failed to insert record by transaction. rc=%s", strrc(rc));
       }
@@ -88,8 +88,8 @@ RC CreateTableExecutor::execute(SQLStageEvent *sql_event)
     
   } else {
     // normally create table
-    rc = session->get_current_db()->create_table(table_name, create_table_stmt->attr_infos(), create_table_stmt->storage_format());
+    result_code = session->get_current_db()->create_table(relation_name, create_table_stmt->attr_infos(), create_table_stmt->storage_format());
   }
 
-  return rc;
+  return result_code;
 }

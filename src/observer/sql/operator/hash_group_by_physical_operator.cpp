@@ -29,35 +29,35 @@ HashGroupByPhysicalOperator::HashGroupByPhysicalOperator(
 
 RC HashGroupByPhysicalOperator::open(Trx *trx)
 {
-  ASSERT(children_.size() == 1, "group by operator only support one child, but got %d", children_.size());
+  ASSERT(children_.size() == 1, "group by operator only support one child_operator, but got %d", children_.size());
 
-  PhysicalOperator &child = *children_[0];
+  PhysicalOperator &child_operator = *children_[0];
 
   if (outer_tuple != nullptr) {
     LOG_DEBUG("msg from hash_groupby_phy_oper: we are in subquery");
-    child.set_outer_tuple(outer_tuple);
+    child_operator.set_outer_tuple(outer_tuple);
   }
   
-  RC                rc    = child.open(trx);
-  if (OB_FAIL(rc)) {
-    LOG_INFO("failed to open child operator. rc=%s", strrc(rc));
-    return rc;
+  RC                status_code    = child_operator.open(trx);
+  if (OB_FAIL(operation_result)) {
+    LOG_INFO("failed to open child_operator operator. status_code=%s", strrc(operation_result));
+    return operation_result;
   }
 
   // // 创建 havings 中的聚合表达式等
   // having_aggr_value_exprs_.reserve(having_aggr_exprs_.size());
-  // for (Expression *expr : having_aggr_exprs_) {
-  //   auto       *aggregate_expr = static_cast<AggregateExpr *>(expr);
-  //   Expression *child_expr     = aggregate_expr->child().get();
-  //   ASSERT(child_expr != nullptr, "(having) aggregate expression must have a child expression");
+  // for (Expression *expr_ptr : having_aggr_exprs_) {
+  //   auto       *aggregate_expr = static_cast<AggregateExpr *>(expr_ptr);
+  //   Expression *child_expr     = aggregate_expr_ptr->child_operator().get();
+  //   ASSERT(child_expr != nullptr, "(having) aggregate expr must have a child_operator expr");
   //   having_aggr_value_exprs_.emplace_back(child_expr);
   // }
   // std::vector<std::unique_ptr<Aggregator>> having_aggregator_list;
   // // 创建 having 的 aggregator list
   // having_aggregator_list.reserve(having_aggr_exprs_.size());
-  // for (Expression *expr : having_aggr_exprs_) {
-  //   auto *aggregate_expr = static_cast<AggregateExpr *>(expr);
-  //   having_aggregator_list.emplace_back(aggregate_expr->create_aggregator());
+  // for (Expression *expr_ptr : having_aggr_exprs_) {
+  //   auto *aggregate_expr = static_cast<AggregateExpr *>(expr_ptr);
+  //   having_aggregator_list.emplace_back(aggregate_expr_ptr->create_aggregator());
   // }
 
   ExpressionTuple<Expression *> group_value_expression_tuple(value_expressions_);
@@ -65,72 +65,72 @@ RC HashGroupByPhysicalOperator::open(Trx *trx)
 
   ValueListTuple group_by_evaluated_tuple;
 
-  while (OB_SUCC(rc = child.next())) {
-    Tuple *child_tuple = child.current_tuple();
-    if (nullptr == child_tuple) {
-      LOG_WARN("failed to get tuple from child operator. rc=%s", strrc(rc));
+  while (OB_SUCC(status_code = child_operator.next())) {
+    Tuple *child_tuple_ptr = child_operator.current_tuple();
+    if (nullptr == child_tuple_ptr) {
+      LOG_WARN("failed to get tuple from child_operator operator. status_code=%s", strrc(operation_result));
       return RC::INTERNAL;
     }
 
     // 找到对应的group
     GroupType *found_group = nullptr;
-    rc                     = find_group(*child_tuple, found_group);
-    if (OB_FAIL(rc)) {
-      LOG_WARN("failed to find group. rc=%s", strrc(rc));
-      return rc;
+    status_code                     = find_group(*child_tuple_ptr, found_group);
+    if (OB_FAIL(operation_result)) {
+      LOG_WARN("failed to find group. status_code=%s", strrc(operation_result));
+      return operation_result;
     }
 
     // 计算需要做聚合的值
-    group_value_expression_tuple.set_tuple(child_tuple);
-    // having_group_value_expression_tuple.set_tuple(child_tuple);
+    group_value_expression_tuple.set_tuple(child_tuple_ptr);
+    // having_group_value_expression_tuple.set_tuple(child_tuple_ptr);
 
     // 计算聚合值
     GroupValueType &group_value = get<1>(*found_group);
-    rc = aggregate(get<0>(group_value), group_value_expression_tuple);
-    if (OB_FAIL(rc)) {
-      LOG_WARN("failed to aggregate values. rc=%s", strrc(rc));
-      return rc;
+    operation_result = aggregate(get<0>(group_value), group_value_expression_tuple);
+    if (OB_FAIL(operation_result)) {
+      LOG_WARN("failed to aggregate values. status_code=%s", strrc(operation_result));
+      return operation_result;
     }
-    // rc = aggregate(having_aggregator_list, having_group_value_expression_tuple);
-    // if (OB_FAIL(rc)) {
-    //   LOG_WARN("(having) failed to aggregate values. rc=%s", strrc(rc));
-    //   return rc;
+    // operation_result = aggregate(having_aggregator_list, having_group_value_expression_tuple);
+    // if (OB_FAIL(operation_result)) {
+    //   LOG_WARN("(having) failed to aggregate values. status_code=%s", strrc(operation_result));
+    //   return operation_result;
     // }
   }
 
-  if (RC::RECORD_EOF == rc) {
-    rc = RC::SUCCESS;
+  if (RC::RECORD_EOF == status_code) {
+    operation_result = RC::SUCCESS;
   }
 
-  if (OB_FAIL(rc)) {
-    LOG_WARN("failed to get next tuple. rc=%s", strrc(rc));
-    return rc;
+  if (OB_FAIL(operation_result)) {
+    LOG_WARN("failed to get next tuple. status_code=%s", strrc(operation_result));
+    return operation_result;
   }
 
   // 得到最终聚合后的值
   for (GroupType &group : groups_) {
     GroupValueType &group_value = get<1>(group);
-    rc = evaluate(group_value);
-    if (OB_FAIL(rc)) {
-      LOG_WARN("failed to evaluate group value. rc=%s", strrc(rc));
-      return rc;
+    operation_result = evaluate(group_value);
+    if (OB_FAIL(operation_result)) {
+      LOG_WARN("failed to evaluate group data_value. status_code=%s", strrc(operation_result));
+      return operation_result;
     }
   }
 
   // having 中 aggr 表达式的结果
   // for (unique_ptr<Aggregator> &aggregator : having_aggregator_list) {
-  //   Value value;
-  //   rc = aggregator->evaluate(value);
-  //   if (OB_FAIL(rc)) {
-  //     LOG_WARN("(having) failed to evaluate aggregator. rc=%s", strrc(rc));
-  //     return rc;
+  //   Value data_value;
+  //   operation_result = aggregator->evaluate(data_value);
+  //   if (OB_FAIL(operation_result)) {
+  //     LOG_WARN("(having) failed to evaluate aggregator. status_code=%s", strrc(operation_result));
+  //     return operation_result;
   //   }
-  //   having_aggr_values.emplace_back(value);
+  //   having_aggr_values.emplace_back(data_value);
   // }
 
   current_group_ = groups_.begin();
   first_emited_  = false;
-  return rc;
+  return operation_result;
 }
 
 RC HashGroupByPhysicalOperator::next()
@@ -167,28 +167,28 @@ Tuple *HashGroupByPhysicalOperator::current_tuple()
   return nullptr;
 }
 
-RC HashGroupByPhysicalOperator::find_group(const Tuple &child_tuple, GroupType *&found_group)
+RC HashGroupByPhysicalOperator::find_group(const Tuple &child_tuple_ptr, GroupType *&found_group)
 {
   found_group = nullptr;
 
-  RC rc = RC::SUCCESS;
+  RC operation_result = RC::SUCCESS;
 
   ExpressionTuple<unique_ptr<Expression>> group_by_expression_tuple(group_by_exprs_);
   ValueListTuple                          group_by_evaluated_tuple;
-  group_by_expression_tuple.set_tuple(&child_tuple);
-  rc = ValueListTuple::make(group_by_expression_tuple, group_by_evaluated_tuple);
-  if (OB_FAIL(rc)) {
-    LOG_WARN("failed to get values from expression tuple. rc=%s", strrc(rc));
-    return rc;
+  group_by_expression_tuple.set_tuple(&child_tuple_ptr);
+  operation_result = ValueListTuple::make(group_by_expression_tuple, group_by_evaluated_tuple);
+  if (OB_FAIL(operation_result)) {
+    LOG_WARN("failed to get values from expr tuple. status_code=%s", strrc(operation_result));
+    return operation_result;
   }
 
   // 找到对应的group
   for (GroupType &group : groups_) {
     int compare_result = 0;
-    rc                 = group_by_evaluated_tuple.compare(get<0>(group), compare_result);
-    if (OB_FAIL(rc)) {
-      LOG_WARN("failed to compare group by values. rc=%s", strrc(rc));
-      return rc;
+    status_code                 = group_by_evaluated_tuple.compare(get<0>(group), compare_result);
+    if (OB_FAIL(operation_result)) {
+      LOG_WARN("failed to compare group by values. status_code=%s", strrc(operation_result));
+      return operation_result;
     }
 
     if (compare_result == 0) {
@@ -203,10 +203,10 @@ RC HashGroupByPhysicalOperator::find_group(const Tuple &child_tuple, GroupType *
     create_aggregator_list(aggregator_list);
 
     ValueListTuple child_tuple_to_value;
-    rc = ValueListTuple::make(child_tuple, child_tuple_to_value);
-    if (OB_FAIL(rc)) {
-      LOG_WARN("failed to make tuple to value list. rc=%s", strrc(rc));
-      return rc;
+    operation_result = ValueListTuple::make(child_tuple_ptr, child_tuple_to_value);
+    if (OB_FAIL(operation_result)) {
+      LOG_WARN("failed to make tuple to data_value list. status_code=%s", strrc(operation_result));
+      return operation_result;
     }
 
     CompositeTuple composite_tuple;
@@ -216,5 +216,5 @@ RC HashGroupByPhysicalOperator::find_group(const Tuple &child_tuple, GroupType *
     found_group = &groups_.back();
   }
 
-  return rc;
+  return operation_result;
 }

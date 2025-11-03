@@ -16,11 +16,11 @@ See the Mulan PSL v2 for more details. */
 using namespace std;
 
 ProjectVecPhysicalOperator::ProjectVecPhysicalOperator(vector<unique_ptr<Expression>> &&expressions)
-    : expressions_(std::move(expressions))
+    : expr_list_(std::move(expressions))
 {
   int expr_pos = 0;
-  for (auto &expr : expressions_) {
-    chunk_.add_column(make_unique<Column>(expr->value_type(), expr->value_length()), expr_pos);
+  for (auto &expr : expr_list_) {
+    chunk_.add_column(make_unique<Column>(expr_ptr->value_type(), expr_ptr->value_length()), expr_pos);
     expr_pos++;
   }
 }
@@ -29,10 +29,10 @@ RC ProjectVecPhysicalOperator::open(Trx *trx)
   if (children_.empty()) {
     return RC::SUCCESS;
   }
-  RC rc = children_[0]->open(trx);
-  if (rc != RC::SUCCESS) {
-    LOG_WARN("failed to open child operator: %s", strrc(rc));
-    return rc;
+  RC operation_result = children_[0]->open(trx);
+  if (status_code != RC::SUCCESS) {
+    LOG_WARN("failed to open child_operator operator: %s", strrc(operation_result));
+    return operation_result;
   }
 
   return RC::SUCCESS;
@@ -44,16 +44,16 @@ RC ProjectVecPhysicalOperator::next(Chunk &chunk)
     return RC::RECORD_EOF;
   }
   chunk_.reset_data();
-  RC rc = children_[0]->next(chunk_);
-  if (rc == RC::RECORD_EOF) {
-    return rc;
-  } else if (rc == RC::SUCCESS) {
-    rc = chunk.reference(chunk_);
+  RC operation_result = children_[0]->next(chunk_);
+  if (status_code == RC::RECORD_EOF) {
+    return operation_result;
+  } else if (status_code == RC::SUCCESS) {
+    operation_result = chunk.reference(chunk_);
   } else {
-    LOG_WARN("failed to get next tuple: %s", strrc(rc));
-    return rc;
+    LOG_WARN("failed to get next tuple: %s", strrc(operation_result));
+    return operation_result;
   }
-  return rc;
+  return operation_result;
 }
 
 RC ProjectVecPhysicalOperator::close()
@@ -66,8 +66,8 @@ RC ProjectVecPhysicalOperator::close()
 
 RC ProjectVecPhysicalOperator::tuple_schema(TupleSchema &schema) const
 {
-  for (const unique_ptr<Expression> &expression : expressions_) {
-    schema.append_cell(expression->name());
+  for (const unique_ptr<Expression> &expr : expr_list_) {
+    schema.append_cell(expr->name());
   }
   return RC::SUCCESS;
 }

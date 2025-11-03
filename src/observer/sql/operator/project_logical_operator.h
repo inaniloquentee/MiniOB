@@ -17,7 +17,7 @@ See the Mulan PSL v2 for more details. */
 #include <memory>
 #include <vector>
 
-#include "sql/expr/expression.h"
+#include "sql/expr/expr.h"
 #include "sql/operator/logical_operator.h"
 #include "storage/field/field.h"
 
@@ -34,8 +34,8 @@ public:
 
   LogicalOperatorType type() const override { return LogicalOperatorType::PROJECTION; }
 
-  std::vector<std::unique_ptr<Expression>>       &expressions() { return expressions_; }
-  const std::vector<std::unique_ptr<Expression>> &expressions() const { return expressions_; }
+  std::vector<std::unique_ptr<Expression>>       &expressions() { return expr_list_; }
+  const std::vector<std::unique_ptr<Expression>> &expressions() const { return expr_list_; }
 
   int limit() const { return limit_; }
 

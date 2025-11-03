@@ -4,18 +4,9 @@ You can use this software according to the terms and conditions of the Mulan PSL
 You may obtain a copy of Mulan PSL v2 at:
          http://license.coscl.org.cn/MulanPSL2
 THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
-EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
-MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
-See the Mulan PSL v2 for more details. */
-
-//
-// Created by Wangyunlai on 2022/12/14.
-//
-
-#include <utility>
 
 #include "common/log/log.h"
-#include "sql/expr/expression.h"
+#include "sql/expression_obj/expression.h"
 #include "sql/operator/aggregate_vec_physical_operator.h"
 #include "sql/operator/calc_logical_operator.h"
 #include "sql/operator/calc_physical_operator.h"
@@ -48,55 +39,66 @@ See the Mulan PSL v2 for more details. */
 #include "sql/operator/order_by_logical_operator.h"
 #include "sql/operator/order_by_physical_operator.h"
 #include "sql/operator/vector_index_scan_physical_operator.h"
+#include <utility>
+
+EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+See the Mulan PSL v2 for more details. */
+
+//
+// Created by Wangyunlai on 2022/12/14.
+//
+
+
 using namespace std;
 
-RC PhysicalPlanGenerator::create(LogicalOperator &logical_operator, unique_ptr<PhysicalOperator> &oper)
+RC PhysicalPlanGenerator::create(LogicalOperator &logical_operator, unique_ptr<PhysicalOperator> &operator_node)
 {
-  RC rc = RC::SUCCESS;
+  RC result_status = RC::SUCCESS;
 
   switch (logical_operator.type()) {
     case LogicalOperatorType::CALC: {
-      return create_plan(static_cast<CalcLogicalOperator &>(logical_operator), oper);
+      return create_plan(static_cast<CalcLogicalOperator &>(logical_operator), operator_node);
     } break;
 
     case LogicalOperatorType::TABLE_GET: {
-      return create_plan(static_cast<TableGetLogicalOperator &>(logical_operator), oper);
+      return create_plan(static_cast<TableGetLogicalOperator &>(logical_operator), operator_node);
     } break;
 
     case LogicalOperatorType::PREDICATE: {
-      return create_plan(static_cast<PredicateLogicalOperator &>(logical_operator), oper);
+      return create_plan(static_cast<PredicateLogicalOperator &>(logical_operator), operator_node);
     } break;
 
     case LogicalOperatorType::PROJECTION: {
-      return create_plan(static_cast<ProjectLogicalOperator &>(logical_operator), oper);
+      return create_plan(static_cast<ProjectLogicalOperator &>(logical_operator), operator_node);
     } break;
 
     case LogicalOperatorType::INSERT: {
-      return create_plan(static_cast<InsertLogicalOperator &>(logical_operator), oper);
+      return create_plan(static_cast<InsertLogicalOperator &>(logical_operator), operator_node);
     } break;
 
     case LogicalOperatorType::DELETE: {
-      return create_plan(static_cast<DeleteLogicalOperator &>(logical_operator), oper);
+      return create_plan(static_cast<DeleteLogicalOperator &>(logical_operator), operator_node);
     } break;
 
     case LogicalOperatorType::EXPLAIN: {
-      return create_plan(static_cast<ExplainLogicalOperator &>(logical_operator), oper);
+      return create_plan(static_cast<ExplainLogicalOperator &>(logical_operator), operator_node);
     } break;
 
     case LogicalOperatorType::JOIN: {
-      return create_plan(static_cast<JoinLogicalOperator &>(logical_operator), oper);
+      return create_plan(static_cast<JoinLogicalOperator &>(logical_operator), operator_node);
     } break;
 
     case LogicalOperatorType::GROUP_BY: {
-      return create_plan(static_cast<GroupByLogicalOperator &>(logical_operator), oper);
+      return create_plan(static_cast<GroupByLogicalOperator &>(logical_operator), operator_node);
     } break;
 
     case LogicalOperatorType::UPDATE: {
-      return create_plan(static_cast<UpdateLogicalOperator &>(logical_operator), oper);
+      return create_plan(static_cast<UpdateLogicalOperator &>(logical_operator), operator_node);
     } break;
 
     case LogicalOperatorType::ORDER_BY: {
-      return create_plan(static_cast<OrderByLogicalOperator &>(logical_operator), oper);
+      return create_plan(static_cast<OrderByLogicalOperator &>(logical_operator), operator_node);
     } break;
 
     default: {
@@ -104,36 +106,36 @@ RC PhysicalPlanGenerator::create(LogicalOperator &logical_operator, unique_ptr<P
       return RC::INVALID_ARGUMENT;
     }
   }
-  return rc;
+  return result_status;
 }
 
-RC PhysicalPlanGenerator::create_vec(LogicalOperator &logical_operator, unique_ptr<PhysicalOperator> &oper)
+RC PhysicalPlanGenerator::create_vec(LogicalOperator &logical_operator, unique_ptr<PhysicalOperator> &operator_node)
 {
-  RC rc = RC::SUCCESS;
+  RC result_status = RC::SUCCESS;
 
   switch (logical_operator.type()) {
     case LogicalOperatorType::TABLE_GET: {
-      return create_vec_plan(static_cast<TableGetLogicalOperator &>(logical_operator), oper);
+      return create_vec_plan(static_cast<TableGetLogicalOperator &>(logical_operator), operator_node);
     } break;
     case LogicalOperatorType::PROJECTION: {
-      return create_vec_plan(static_cast<ProjectLogicalOperator &>(logical_operator), oper);
+      return create_vec_plan(static_cast<ProjectLogicalOperator &>(logical_operator), operator_node);
     } break;
     case LogicalOperatorType::GROUP_BY: {
-      return create_vec_plan(static_cast<GroupByLogicalOperator &>(logical_operator), oper);
+      return create_vec_plan(static_cast<GroupByLogicalOperator &>(logical_operator), operator_node);
     } break;
     case LogicalOperatorType::EXPLAIN: {
-      return create_vec_plan(static_cast<ExplainLogicalOperator &>(logical_operator), oper);
+      return create_vec_plan(static_cast<ExplainLogicalOperator &>(logical_operator), operator_node);
     } break;
     default: {
       return RC::INVALID_ARGUMENT;
     }
   }
-  return rc;
+  return result_status;
 }
 
 
 
-RC PhysicalPlanGenerator::create_plan(TableGetLogicalOperator &table_get_oper, unique_ptr<PhysicalOperator> &oper)
+RC PhysicalPlanGenerator::create_plan(TableGetLogicalOperator &table_get_oper, unique_ptr<PhysicalOperator> &operator_node)
 {
   vector<unique_ptr<Expression>> &predicates = table_get_oper.predicates();
   Table *table = table_get_oper.table();
@@ -143,9 +145,9 @@ RC PhysicalPlanGenerator::create_plan(TableGetLogicalOperator &table_get_oper, u
   std::vector<const char *> index_field_names;
   vector<Value>             values;
   LOG_DEBUG("table get predicate exprs length: %d", predicates.size());
-  for (auto &expr : predicates) {
-    if (expr->type() == ExprType::COMPARISON) {
-      auto comparison_expr = static_cast<ComparisonExpr *>(expr.get());
+  for (auto &expression_obj : predicates) {
+    if (expression_obj->type() == ExprType::COMPARISON) {
+      auto comparison_expr = static_cast<ComparisonExpr *>(expression_obj.get());
 
       // 创建子查询
       if (comparison_expr->left()->type() == ExprType::SUB_QUERY) {
@@ -154,10 +156,10 @@ RC PhysicalPlanGenerator::create_plan(TableGetLogicalOperator &table_get_oper, u
           LOG_WARN("[UNEXPECTED] subquery physical operator is not null!");
         }
         unique_ptr<PhysicalOperator> subquery_phy_oper = nullptr;
-        RC rc = create(*sub_query_expr->logical_operator(), subquery_phy_oper);
-        if (rc != RC::SUCCESS) {
-          LOG_WARN("failed to create subquery physical operator. rc=%s", strrc(rc));
-          return rc;
+        RC result_status = create(*sub_query_expr->logical_operator(), subquery_phy_oper);
+        if (result_status != RC::SUCCESS) {
+          LOG_WARN("failed to create subquery physical operator. result_status=%s", strrc(result_status));
+          return result_status;
         }
         sub_query_expr->set_physical_operator(std::move(subquery_phy_oper));
       } 
@@ -167,10 +169,10 @@ RC PhysicalPlanGenerator::create_plan(TableGetLogicalOperator &table_get_oper, u
           LOG_WARN("[UNEXPECTED] subquery physical operator is not null!");
         }
         unique_ptr<PhysicalOperator> subquery_phy_oper = nullptr;
-        RC rc = create(*sub_query_expr->logical_operator(), subquery_phy_oper);
-        if (rc != RC::SUCCESS) {
-          LOG_WARN("failed to create subquery physical operator. rc=%s", strrc(rc));
-          return rc;
+        RC result_status = create(*sub_query_expr->logical_operator(), subquery_phy_oper);
+        if (result_status != RC::SUCCESS) {
+          LOG_WARN("failed to create subquery physical operator. result_status=%s", strrc(result_status));
+          return result_status;
         }
         sub_query_expr->set_physical_operator(std::move(subquery_phy_oper));
       }
@@ -188,11 +190,11 @@ RC PhysicalPlanGenerator::create_plan(TableGetLogicalOperator &table_get_oper, u
 
       FieldExpr *field_expr = nullptr;
       if (left_expr->type() == ExprType::FIELD) {
-        ASSERT(right_expr->type() == ExprType::VALUE, "right expr should be a value expr while left is field expr");
+        ASSERT(right_expr->type() == ExprType::VALUE, "right expression_obj should be a value expression_obj while left is field expression_obj");
         field_expr = static_cast<FieldExpr *>(left_expr.get());
         value_expr = static_cast<ValueExpr *>(right_expr.get());
       } else if (right_expr->type() == ExprType::FIELD) {
-        ASSERT(left_expr->type() == ExprType::VALUE, "left expr should be a value expr while right is a field expr");
+        ASSERT(left_expr->type() == ExprType::VALUE, "left expression_obj should be a value expression_obj while right is a field expression_obj");
         field_expr = static_cast<FieldExpr *>(right_expr.get());
         value_expr = static_cast<ValueExpr *>(left_expr.get());
       }
@@ -212,7 +214,7 @@ RC PhysicalPlanGenerator::create_plan(TableGetLogicalOperator &table_get_oper, u
   }
 
   if (index != nullptr) {
-    ASSERT(value_expr != nullptr, "got an index but value expr is null ?");
+    ASSERT(value_expr != nullptr, "got an index but value expression_obj is null ?");
 
     IndexScanPhysicalOperator *index_scan_oper = new IndexScanPhysicalOperator(table,
         index,
@@ -224,7 +226,7 @@ RC PhysicalPlanGenerator::create_plan(TableGetLogicalOperator &table_get_oper, u
 
     index_scan_oper->set_predicates(std::move(predicates));
     index_scan_oper->is_or_conjunction = table_get_oper.is_or_conjunction;
-    oper                               = unique_ptr<PhysicalOperator>(index_scan_oper);
+    operator_node                               = unique_ptr<PhysicalOperator>(index_scan_oper);
     LOG_INFO("use index scan");
     return RC::SUCCESS;
   }
@@ -232,24 +234,24 @@ RC PhysicalPlanGenerator::create_plan(TableGetLogicalOperator &table_get_oper, u
   table_scan_oper->set_table_alias(table_get_oper.table_alias());
   table_scan_oper->set_predicates(std::move(predicates));
   table_scan_oper->is_or_conjunction = table_get_oper.is_or_conjunction;
-  oper                               = unique_ptr<PhysicalOperator>(table_scan_oper);
+  operator_node                               = unique_ptr<PhysicalOperator>(table_scan_oper);
   LOG_INFO("use table scan");
 
   return RC::SUCCESS;
 }
 
-RC PhysicalPlanGenerator::create_plan(PredicateLogicalOperator &pred_oper, unique_ptr<PhysicalOperator> &oper)
+RC PhysicalPlanGenerator::create_plan(PredicateLogicalOperator &pred_oper, unique_ptr<PhysicalOperator> &operator_node)
 {
   vector<unique_ptr<LogicalOperator>> &children_opers = pred_oper.children();
-  ASSERT(children_opers.size() == 1, "predicate logical operator's sub oper number should be 1");
+  ASSERT(children_opers.size() == 1, "predicate logical operator's sub operator_node number should be 1");
 
-  LogicalOperator &child_oper = *children_opers.front();
+  LogicalOperator &child_node = *children_opers.front();
 
   unique_ptr<PhysicalOperator> child_phy_oper;
-  RC                           rc = create(child_oper, child_phy_oper);
-  if (rc != RC::SUCCESS) {
-    LOG_WARN("failed to create child operator of predicate operator. rc=%s", strrc(rc));
-    return rc;
+  RC                           result_status = create(child_node, child_phy_oper);
+  if (result_status != RC::SUCCESS) {
+    LOG_WARN("failed to create child operator of predicate operator. result_status=%s", strrc(result_status));
+    return result_status;
   }
 
   // 检查是否只有一个表达式(ConjunctionExpr)
@@ -280,10 +282,10 @@ RC PhysicalPlanGenerator::create_plan(PredicateLogicalOperator &pred_oper, uniqu
         LOG_WARN("[UNEXPECTED] subquery physical operator is not null!");
       }
       unique_ptr<PhysicalOperator> subquery_phy_oper = nullptr;
-      RC rc = create(*sub_query_expr->logical_operator(), subquery_phy_oper);
-      if (rc != RC::SUCCESS) {
-        LOG_WARN("failed to create subquery physical operator. rc=%s", strrc(rc));
-        return rc;
+      RC result_status = create(*sub_query_expr->logical_operator(), subquery_phy_oper);
+      if (result_status != RC::SUCCESS) {
+        LOG_WARN("failed to create subquery physical operator. result_status=%s", strrc(result_status));
+        return result_status;
       }
       sub_query_expr->set_physical_operator(std::move(subquery_phy_oper));
     }
@@ -293,21 +295,21 @@ RC PhysicalPlanGenerator::create_plan(PredicateLogicalOperator &pred_oper, uniqu
         LOG_WARN("[UNEXPECTED] subquery physical operator is not null!");
       }
       unique_ptr<PhysicalOperator> subquery_phy_oper = nullptr;
-      RC rc = create(*sub_query_expr->logical_operator(), subquery_phy_oper);
-      if (rc != RC::SUCCESS) {
-        LOG_WARN("failed to create subquery physical operator. rc=%s", strrc(rc));
-        return rc;
+      RC result_status = create(*sub_query_expr->logical_operator(), subquery_phy_oper);
+      if (result_status != RC::SUCCESS) {
+        LOG_WARN("failed to create subquery physical operator. result_status=%s", strrc(result_status));
+        return result_status;
       }
       sub_query_expr->set_physical_operator(std::move(subquery_phy_oper));
     }
   }
 
-  oper = unique_ptr<PhysicalOperator>(new PredicatePhysicalOperator(std::move(expression)));
-  oper->add_child(std::move(child_phy_oper));
-  return rc;
+  operator_node = unique_ptr<PhysicalOperator>(new PredicatePhysicalOperator(std::move(expression)));
+  operator_node->add_child(std::move(child_phy_oper));
+  return result_status;
 }
 
-RC PhysicalPlanGenerator::create_plan(ProjectLogicalOperator &project_oper, unique_ptr<PhysicalOperator> &oper)
+RC PhysicalPlanGenerator::create_plan(ProjectLogicalOperator &project_oper, unique_ptr<PhysicalOperator> &operator_node)
 {
   vector<unique_ptr<LogicalOperator>> &child_opers = project_oper.children();
 
@@ -372,14 +374,14 @@ RC PhysicalPlanGenerator::create_plan(ProjectLogicalOperator &project_oper, uniq
     }
   } while (false);
 
-  RC rc = RC::SUCCESS;
+  RC result_status = RC::SUCCESS;
   if (!child_opers.empty() && child_phy_oper == nullptr) {
-    LogicalOperator *child_oper = child_opers.front().get();
+    LogicalOperator *child_node = child_opers.front().get();
 
-    rc = create(*child_oper, child_phy_oper);
-    if (OB_FAIL(rc)) {
-      LOG_WARN("failed to create project logical operator's child physical operator. rc=%s", strrc(rc));
-      return rc;
+    result_status = create(*child_node, child_phy_oper);
+    if (OB_FAIL(result_status)) {
+      LOG_WARN("failed to create project logical operator's child physical operator. result_status=%s", strrc(result_status));
+      return result_status;
     }
   }
 
@@ -389,72 +391,72 @@ RC PhysicalPlanGenerator::create_plan(ProjectLogicalOperator &project_oper, uniq
     project_operator->add_child(std::move(child_phy_oper));
   }
 
-  oper = std::move(project_operator);
+  operator_node = std::move(project_operator);
 
   LOG_TRACE("create a project physical operator");
-  return rc;
+  return result_status;
 }
 
-RC PhysicalPlanGenerator::create_plan(InsertLogicalOperator &insert_oper, unique_ptr<PhysicalOperator> &oper)
+RC PhysicalPlanGenerator::create_plan(InsertLogicalOperator &insert_oper, unique_ptr<PhysicalOperator> &operator_node)
 {
   Table                  *table           = insert_oper.table();
   vector<Value>          &values          = insert_oper.values();
   InsertPhysicalOperator *insert_phy_oper = new InsertPhysicalOperator(table, std::move(values));
   insert_phy_oper->set_attrs_name(insert_oper.attrs_name());
-  oper.reset(insert_phy_oper);
+  operator_node.reset(insert_phy_oper);
   return RC::SUCCESS;
 }
 
-RC PhysicalPlanGenerator::create_plan(DeleteLogicalOperator &delete_oper, unique_ptr<PhysicalOperator> &oper)
+RC PhysicalPlanGenerator::create_plan(DeleteLogicalOperator &delete_oper, unique_ptr<PhysicalOperator> &operator_node)
 {
   vector<unique_ptr<LogicalOperator>> &child_opers = delete_oper.children();
 
   unique_ptr<PhysicalOperator> child_physical_oper;
 
-  RC rc = RC::SUCCESS;
+  RC result_status = RC::SUCCESS;
   if (!child_opers.empty()) {
-    LogicalOperator *child_oper = child_opers.front().get();
+    LogicalOperator *child_node = child_opers.front().get();
 
-    rc = create(*child_oper, child_physical_oper);
-    if (rc != RC::SUCCESS) {
-      LOG_WARN("failed to create physical operator. rc=%s", strrc(rc));
-      return rc;
+    result_status = create(*child_node, child_physical_oper);
+    if (result_status != RC::SUCCESS) {
+      LOG_WARN("failed to create physical operator. result_status=%s", strrc(result_status));
+      return result_status;
     }
   }
 
-  oper = unique_ptr<PhysicalOperator>(new DeletePhysicalOperator(delete_oper.table()));
+  operator_node = unique_ptr<PhysicalOperator>(new DeletePhysicalOperator(delete_oper.table()));
 
   if (child_physical_oper) {
-    oper->add_child(std::move(child_physical_oper));
+    operator_node->add_child(std::move(child_physical_oper));
   }
-  return rc;
+  return result_status;
 }
 
-RC PhysicalPlanGenerator::create_plan(ExplainLogicalOperator &explain_oper, unique_ptr<PhysicalOperator> &oper)
+RC PhysicalPlanGenerator::create_plan(ExplainLogicalOperator &explain_oper, unique_ptr<PhysicalOperator> &operator_node)
 {
   vector<unique_ptr<LogicalOperator>> &child_opers = explain_oper.children();
 
-  RC rc = RC::SUCCESS;
+  RC result_status = RC::SUCCESS;
 
   unique_ptr<PhysicalOperator> explain_physical_oper(new ExplainPhysicalOperator);
-  for (unique_ptr<LogicalOperator> &child_oper : child_opers) {
+  for (unique_ptr<LogicalOperator> &child_node : child_opers) {
     unique_ptr<PhysicalOperator> child_physical_oper;
-    rc = create(*child_oper, child_physical_oper);
-    if (rc != RC::SUCCESS) {
-      LOG_WARN("failed to create child physical operator. rc=%s", strrc(rc));
-      return rc;
+    result_status = create(*child_node, child_physical_oper);
+    if (result_status != RC::SUCCESS) {
+      LOG_WARN("failed to create child physical operator. result_status=%s", strrc(result_status));
+      return result_status;
     }
 
     explain_physical_oper->add_child(std::move(child_physical_oper));
   }
 
-  oper = std::move(explain_physical_oper);
-  return rc;
+  operator_node = std::move(explain_physical_oper);
+  return result_status;
 }
 
-RC PhysicalPlanGenerator::create_plan(JoinLogicalOperator &join_oper, unique_ptr<PhysicalOperator> &oper)
+RC PhysicalPlanGenerator::create_plan(JoinLogicalOperator &join_oper, unique_ptr<PhysicalOperator> &operator_node)
 {
-  RC rc = RC::SUCCESS;
+  RC result_status = RC::SUCCESS;
 
   vector<unique_ptr<LogicalOperator>> &child_opers = join_oper.children();
   if (child_opers.size() != 2) {
@@ -463,33 +465,33 @@ RC PhysicalPlanGenerator::create_plan(JoinLogicalOperator &join_oper, unique_ptr
   }
 
   unique_ptr<PhysicalOperator> join_physical_oper(new NestedLoopJoinPhysicalOperator);
-  for (auto &child_oper : child_opers) {
+  for (auto &child_node : child_opers) {
     unique_ptr<PhysicalOperator> child_physical_oper;
-    rc = create(*child_oper, child_physical_oper);
-    if (rc != RC::SUCCESS) {
-      LOG_WARN("failed to create physical child oper. rc=%s", strrc(rc));
-      return rc;
+    result_status = create(*child_node, child_physical_oper);
+    if (result_status != RC::SUCCESS) {
+      LOG_WARN("failed to create physical child operator_node. result_status=%s", strrc(result_status));
+      return result_status;
     }
 
     join_physical_oper->add_child(std::move(child_physical_oper));
   }
 
-  oper = std::move(join_physical_oper);
-  return rc;
+  operator_node = std::move(join_physical_oper);
+  return result_status;
 }
 
-RC PhysicalPlanGenerator::create_plan(CalcLogicalOperator &logical_oper, std::unique_ptr<PhysicalOperator> &oper)
+RC PhysicalPlanGenerator::create_plan(CalcLogicalOperator &logical_oper, std::unique_ptr<PhysicalOperator> &operator_node)
 {
-  RC rc = RC::SUCCESS;
+  RC result_status = RC::SUCCESS;
 
   CalcPhysicalOperator *calc_oper = new CalcPhysicalOperator(std::move(logical_oper.expressions()));
-  oper.reset(calc_oper);
-  return rc;
+  operator_node.reset(calc_oper);
+  return result_status;
 }
 
-RC PhysicalPlanGenerator::create_plan(GroupByLogicalOperator &logical_oper, std::unique_ptr<PhysicalOperator> &oper)
+RC PhysicalPlanGenerator::create_plan(GroupByLogicalOperator &logical_oper, std::unique_ptr<PhysicalOperator> &operator_node)
 {
-  RC rc = RC::SUCCESS;
+  RC result_status = RC::SUCCESS;
 
   vector<unique_ptr<Expression>> &group_by_expressions = logical_oper.group_by_expressions();
   unique_ptr<GroupByPhysicalOperator> group_by_oper;
@@ -503,35 +505,35 @@ RC PhysicalPlanGenerator::create_plan(GroupByLogicalOperator &logical_oper, std:
 
   ASSERT(logical_oper.children().size() == 1, "group by operator should have 1 child");
 
-  LogicalOperator             &child_oper = *logical_oper.children().front();
+  LogicalOperator             &child_node = *logical_oper.children().front();
   unique_ptr<PhysicalOperator> child_physical_oper;
-  rc = create(child_oper, child_physical_oper);
-  if (OB_FAIL(rc)) {
-    LOG_WARN("failed to create child physical operator of group by operator. rc=%s", strrc(rc));
-    return rc;
+  result_status = create(child_node, child_physical_oper);
+  if (OB_FAIL(result_status)) {
+    LOG_WARN("failed to create child physical operator of group by operator. result_status=%s", strrc(result_status));
+    return result_status;
   }
 
   group_by_oper->add_child(std::move(child_physical_oper));
 
-  oper = std::move(group_by_oper);
-  return rc;
+  operator_node = std::move(group_by_oper);
+  return result_status;
 }
 
-RC PhysicalPlanGenerator::create_vec_plan(TableGetLogicalOperator &table_get_oper, unique_ptr<PhysicalOperator> &oper)
+RC PhysicalPlanGenerator::create_vec_plan(TableGetLogicalOperator &table_get_oper, unique_ptr<PhysicalOperator> &operator_node)
 {
   vector<unique_ptr<Expression>> &predicates = table_get_oper.predicates();
   Table *table = table_get_oper.table();
   TableScanVecPhysicalOperator *table_scan_oper = new TableScanVecPhysicalOperator(table, table_get_oper.read_write_mode());
   table_scan_oper->set_predicates(std::move(predicates));
-  oper = unique_ptr<PhysicalOperator>(table_scan_oper);
+  operator_node = unique_ptr<PhysicalOperator>(table_scan_oper);
   LOG_TRACE("use vectorized table scan");
 
   return RC::SUCCESS;
 }
 
-RC PhysicalPlanGenerator::create_vec_plan(GroupByLogicalOperator &logical_oper, unique_ptr<PhysicalOperator> &oper)
+RC PhysicalPlanGenerator::create_vec_plan(GroupByLogicalOperator &logical_oper, unique_ptr<PhysicalOperator> &operator_node)
 {
-  RC rc = RC::SUCCESS;
+  RC result_status = RC::SUCCESS;
   unique_ptr<PhysicalOperator> physical_oper = nullptr;
   if (logical_oper.group_by_expressions().empty()) {
     physical_oper = make_unique<AggregateVecPhysicalOperator>(std::move(logical_oper.aggregate_expressions()));
@@ -543,35 +545,35 @@ RC PhysicalPlanGenerator::create_vec_plan(GroupByLogicalOperator &logical_oper, 
 
   ASSERT(logical_oper.children().size() == 1, "group by operator should have 1 child");
 
-  LogicalOperator             &child_oper = *logical_oper.children().front();
+  LogicalOperator             &child_node = *logical_oper.children().front();
   unique_ptr<PhysicalOperator> child_physical_oper;
-  rc = create_vec(child_oper, child_physical_oper);
-  if (OB_FAIL(rc)) {
-    LOG_WARN("failed to create child physical operator of group by(vec) operator. rc=%s", strrc(rc));
-    return rc;
+  result_status = create_vec(child_node, child_physical_oper);
+  if (OB_FAIL(result_status)) {
+    LOG_WARN("failed to create child physical operator of group by(vec) operator. result_status=%s", strrc(result_status));
+    return result_status;
   }
 
   physical_oper->add_child(std::move(child_physical_oper));
 
-  oper = std::move(physical_oper);
-  return rc;
+  operator_node = std::move(physical_oper);
+  return result_status;
 
   return RC::SUCCESS;
 }
 
-RC PhysicalPlanGenerator::create_vec_plan(ProjectLogicalOperator &project_oper, unique_ptr<PhysicalOperator> &oper)
+RC PhysicalPlanGenerator::create_vec_plan(ProjectLogicalOperator &project_oper, unique_ptr<PhysicalOperator> &operator_node)
 {
   vector<unique_ptr<LogicalOperator>> &child_opers = project_oper.children();
 
   unique_ptr<PhysicalOperator> child_phy_oper;
 
-  RC rc = RC::SUCCESS;
+  RC result_status = RC::SUCCESS;
   if (!child_opers.empty()) {
-    LogicalOperator *child_oper = child_opers.front().get();
-    rc                          = create_vec(*child_oper, child_phy_oper);
-    if (rc != RC::SUCCESS) {
-      LOG_WARN("failed to create project logical operator's child physical operator. rc=%s", strrc(rc));
-      return rc;
+    LogicalOperator *child_node = child_opers.front().get();
+    result_status                          = create_vec(*child_node, child_phy_oper);
+    if (result_status != RC::SUCCESS) {
+      LOG_WARN("failed to create project logical operator's child physical operator. result_status=%s", strrc(result_status));
+      return result_status;
     }
   }
 
@@ -579,88 +581,88 @@ RC PhysicalPlanGenerator::create_vec_plan(ProjectLogicalOperator &project_oper, 
 
   if (child_phy_oper != nullptr) {
     std::vector<Expression *> expressions;
-    for (auto &expr : project_operator->expressions()) {
-      expressions.push_back(expr.get());
+    for (auto &expression_obj : project_operator->expressions()) {
+      expressions.push_back(expression_obj.get());
     }
     auto expr_operator = make_unique<ExprVecPhysicalOperator>(std::move(expressions));
     expr_operator->add_child(std::move(child_phy_oper));
     project_operator->add_child(std::move(expr_operator));
   }
 
-  oper = std::move(project_operator);
+  operator_node = std::move(project_operator);
 
   LOG_TRACE("create a project physical operator");
-  return rc;
+  return result_status;
 }
 
 
-RC PhysicalPlanGenerator::create_vec_plan(ExplainLogicalOperator &explain_oper, unique_ptr<PhysicalOperator> &oper)
+RC PhysicalPlanGenerator::create_vec_plan(ExplainLogicalOperator &explain_oper, unique_ptr<PhysicalOperator> &operator_node)
 {
   vector<unique_ptr<LogicalOperator>> &child_opers = explain_oper.children();
 
-  RC rc = RC::SUCCESS;
-  // reuse `ExplainPhysicalOperator` in explain vectorized physical plan
+  RC result_status = RC::SUCCESS;
+  // reuse `ExplainPhysicalOperator` in explain vectorized physical execution_plan
   unique_ptr<PhysicalOperator> explain_physical_oper(new ExplainPhysicalOperator);
-  for (unique_ptr<LogicalOperator> &child_oper : child_opers) {
+  for (unique_ptr<LogicalOperator> &child_node : child_opers) {
     unique_ptr<PhysicalOperator> child_physical_oper;
-    rc = create_vec(*child_oper, child_physical_oper);
-    if (rc != RC::SUCCESS) {
-      LOG_WARN("failed to create child physical operator. rc=%s", strrc(rc));
-      return rc;
+    result_status = create_vec(*child_node, child_physical_oper);
+    if (result_status != RC::SUCCESS) {
+      LOG_WARN("failed to create child physical operator. result_status=%s", strrc(result_status));
+      return result_status;
     }
 
     explain_physical_oper->add_child(std::move(child_physical_oper));
   }
 
-  oper = std::move(explain_physical_oper);
-  return rc;
+  operator_node = std::move(explain_physical_oper);
+  return result_status;
 }
 
-RC PhysicalPlanGenerator::create_plan(UpdateLogicalOperator &logical_operator, std::unique_ptr<PhysicalOperator> &oper)
+RC PhysicalPlanGenerator::create_plan(UpdateLogicalOperator &logical_operator, std::unique_ptr<PhysicalOperator> &operator_node)
 {
-  RC rc = RC::SUCCESS;
+  RC result_status = RC::SUCCESS;
 
   // 取出可能的 sub query 创建物理计划
   auto logical_update_stmt_exprs = std::move(logical_operator.exprs());
-  for (auto &expr: logical_update_stmt_exprs) {
-    if (expr->type() == ExprType::SUB_QUERY) {
-      auto sub_query_expr = static_cast<SubqueryExpr *>(expr.get());
+  for (auto &expression_obj: logical_update_stmt_exprs) {
+    if (expression_obj->type() == ExprType::SUB_QUERY) {
+      auto sub_query_expr = static_cast<SubqueryExpr *>(expression_obj.get());
       unique_ptr<PhysicalOperator> subquery_phy_oper = nullptr;
-      rc = create(*sub_query_expr->logical_operator(), subquery_phy_oper);
-      if (rc != RC::SUCCESS) {
-        LOG_PANIC("update_physical_generator: failed to create sub query physical plan. rc=%s", strrc(rc));
-        return rc;
+      result_status = create(*sub_query_expr->logical_operator(), subquery_phy_oper);
+      if (result_status != RC::SUCCESS) {
+        LOG_PANIC("update_physical_generator: failed to create sub query physical execution_plan. result_status=%s", strrc(result_status));
+        return result_status;
       }
       sub_query_expr->set_physical_operator(std::move(subquery_phy_oper));
     }
   }
 
-  oper = std::make_unique<UpdatePhysicalOperator>(
+  operator_node = std::make_unique<UpdatePhysicalOperator>(
       logical_operator.table(), logical_operator.field_metas(), std::move(logical_update_stmt_exprs));
   auto children = std::move(logical_operator.children());
   if (!children.empty()) {
-    std::unique_ptr<PhysicalOperator> child_oper;
-    if (rc = create(*children[0], child_oper); OB_FAIL(rc)) {
-      LOG_WARN("failed to create child physical operator. rc=%s", strrc(rc));
-      return rc;
+    std::unique_ptr<PhysicalOperator> child_node;
+    if (result_status = create(*children[0], child_node); OB_FAIL(result_status)) {
+      LOG_WARN("failed to create child physical operator. result_status=%s", strrc(result_status));
+      return result_status;
     }
-    oper->add_child(std::move(child_oper));
+    operator_node->add_child(std::move(child_node));
   }
-  return rc;
+  return result_status;
 }
 
-RC PhysicalPlanGenerator::create_plan(OrderByLogicalOperator &logical_operator, unique_ptr<PhysicalOperator> &oper)
+RC PhysicalPlanGenerator::create_plan(OrderByLogicalOperator &logical_operator, unique_ptr<PhysicalOperator> &operator_node)
 {
-  oper = std::make_unique<OrderByPhysicalOperator>(
+  operator_node = std::make_unique<OrderByPhysicalOperator>(
       std::move(logical_operator.expressions()), std::move(logical_operator.order_by_descs()));
   auto children = std::move(logical_operator.children());
   if (!children.empty()) {
-    std::unique_ptr<PhysicalOperator> child_oper;
-    if (RC rc = create(*children[0], child_oper); OB_FAIL(rc)) {
-      LOG_WARN("failed to create child physical operator. rc=%s", strrc(rc));
-      return rc;
+    std::unique_ptr<PhysicalOperator> child_node;
+    if (RC result_status = create(*children[0], child_node); OB_FAIL(result_status)) {
+      LOG_WARN("failed to create child physical operator. result_status=%s", strrc(result_status));
+      return result_status;
     }
-    oper->add_child(std::move(child_oper));
+    operator_node->add_child(std::move(child_node));
   }
   return RC::SUCCESS;
 }
