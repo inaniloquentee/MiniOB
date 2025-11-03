@@ -14,7 +14,7 @@ See the Mulan PSL v2 for more details. */
 
 #pragma once
 
-#include "common/result_status.h"
+#include "common/rc.h"
 #include "common/type/attr_type.h"
 #include <memory>
 
