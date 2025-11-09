@@ -128,7 +128,7 @@ RC LogicalPlanGenerator::create_plan(SelectStmt *select_stmt, unique_ptr<Logical
   last_oper = &table_oper;
 
   const std::vector<Table *> &tables = select_stmt->tables();
-  const std::vector<std::string> &table_alias = select_stmt->table_alias_;
+  const std::vector<std::string> &table_alias = select_stmt->table_aliases_;
 
   size_t loop_var = 0;
   for (Table *table : tables) {
@@ -220,7 +220,7 @@ RC LogicalPlanGenerator::create_plan(SelectStmt *select_stmt, unique_ptr<Logical
   }
 
   auto project_oper =
-      make_unique<ProjectLogicalOperator>(std::move(select_stmt->query_expressions()), select_stmt->limit_);
+      make_unique<ProjectLogicalOperator>(std::move(select_stmt->query_expressions()), select_stmt->max_rows_);
   if (*last_oper) {
     project_oper->add_child(std::move(*last_oper));
   }
@@ -377,9 +377,9 @@ RC LogicalPlanGenerator::create_plan(ExplainStmt *explain_stmt, unique_ptr<Logic
 {
   unique_ptr<LogicalOperator> child_node;
 
-  Stmt *child_stmt = explain_stmt->child();
+  Stmt *nested_stmt = explain_stmt->child();
 
-  RC result_status = create(child_stmt, child_node);
+  RC result_status = create(nested_stmt, child_node);
   if (result_status != RC::SUCCESS) {
     LOG_WARN("failed to create explain's child operator. result_status=%s", strrc(result_status));
     return result_status;
@@ -489,11 +489,11 @@ RC LogicalPlanGenerator::create_group_by_plan(SelectStmt *select_stmt, unique_pt
 
 RC LogicalPlanGenerator::create_order_by_plan(SelectStmt *select_stmt, unique_ptr<LogicalOperator> &logical_operator)
 {
-  if (select_stmt->order_by_exprs_.empty()) {
+  if (select_stmt->sort_exprs_.empty()) {
     return RC::SUCCESS;
   }
   auto order_by_oper = make_unique<OrderByLogicalOperator>(
-      std::move(select_stmt->order_by_exprs_), std::move(select_stmt->order_by_descs_));
+      std::move(select_stmt->sort_exprs_), std::move(select_stmt->sort_desc_flags_));
   logical_operator = std::move(order_by_oper);
   return RC::SUCCESS;
 }

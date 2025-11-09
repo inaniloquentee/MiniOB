@@ -27,9 +27,9 @@ using namespace common;
 
 SelectStmt::~SelectStmt()
 {
-  if (nullptr != filter_stmt_) {
-    delete filter_stmt_;
-    filter_stmt_ = nullptr;
+  if (nullptr != where_filter_) {
+    delete where_filter_;
+    where_filter_ = nullptr;
   }
 }
 
@@ -154,7 +154,7 @@ RC SelectStmt::create(Db *db, SelectSqlNode &select_sql, Stmt *&stmt,
   }
 
   // 然后才是处理 select 语句中的 from 语句
-  std::vector<std::string> tables_alias;
+  std::vector<std::string> table_aliases;
   for (size_t i = 0; i < select_sql.relations.size(); i++) {
     const char *table_name = select_sql.relations[i].name.c_str();
     // const char *table_alias = select_sql.relations[i].alias.c_str();
@@ -172,7 +172,7 @@ RC SelectStmt::create(Db *db, SelectSqlNode &select_sql, Stmt *&stmt,
 
     binder_context.add_table(table);
     tables.push_back(table);
-    tables_alias.push_back(select_sql.relations[i].alias);
+    table_aliases.push_back(select_sql.relations[i].alias);
     table_map.insert({table_name, table});
 
     // 检查 alias 重复
@@ -286,13 +286,13 @@ RC SelectStmt::create(Db *db, SelectSqlNode &select_sql, Stmt *&stmt,
   // 接下来是绑定表达式，指的是将表达式中的字段和 table 关联起来
 
   // collect query fields in `select` statement
-  vector<unique_ptr<Expression>> bound_expressions;
+  vector<unique_ptr<Expression>> bound_select_exprs;
   ExpressionBinder               expression_binder(binder_context);
 
   // 遍历 select 语句中的要查询的字段的表达式, 绑定表达式
   // (hint: condition 的表达式绑定在 filterstmt::create 中)
   for (unique_ptr<Expression> &expression : select_sql.expressions) {
-    RC rc = expression_binder.bind_expression(expression, bound_expressions);
+    RC rc = expression_binder.bind_expression(expression, bound_select_exprs);
     if (OB_FAIL(rc)) {
       LOG_INFO("bind expression failed. rc=%s", strrc(rc));
       return rc;
@@ -300,9 +300,9 @@ RC SelectStmt::create(Db *db, SelectSqlNode &select_sql, Stmt *&stmt,
   }
 
   // 遍历 group by 语句中的表达式, 绑定表达式
-  vector<unique_ptr<Expression>> group_by_expressions;
+  vector<unique_ptr<Expression>> bound_group_by_exprs;
   for (unique_ptr<Expression> &expression : select_sql.group_by) {
-    RC rc = expression_binder.bind_expression(expression, group_by_expressions);
+    RC rc = expression_binder.bind_expression(expression, bound_group_by_exprs);
     if (OB_FAIL(rc)) {
       LOG_INFO("bind expression failed. rc=%s", strrc(rc));
       return rc;
@@ -310,15 +310,15 @@ RC SelectStmt::create(Db *db, SelectSqlNode &select_sql, Stmt *&stmt,
   }
 
   // 遍历 order by 语句中的表达式, 绑定表达式
-  vector<unique_ptr<Expression>> order_by_exprs;
-  vector<bool>                   order_by_descs;
+  vector<unique_ptr<Expression>> bound_sort_exprs;
+  vector<bool>                   bound_sort_desc_flags;
   for (OrderBySqlNode &order_by : select_sql.order_by) {
-    RC rc = expression_binder.bind_expression(order_by.expression, order_by_exprs);
+    RC rc = expression_binder.bind_expression(order_by.expression, bound_sort_exprs);
     if (OB_FAIL(rc)) {
       LOG_INFO("bind expression failed. rc=%s", strrc(rc));
       return rc;
     }
-    order_by_descs.push_back(order_by.is_desc);
+    bound_sort_desc_flags.push_back(order_by.is_desc);
   }
 
   // 子查询，遍历 conditions 中的表达式，（递归）创建对应的 stmt。
@@ -379,8 +379,8 @@ RC SelectStmt::create(Db *db, SelectSqlNode &select_sql, Stmt *&stmt,
   }
 
   // create filter statement in `where` statement
-  FilterStmt *filter_stmt = nullptr;
-  RC          rc          = FilterStmt::create(db, default_table, &table_map, select_sql.conditions, filter_stmt);
+  FilterStmt *where_filter = nullptr;
+  RC          rc          = FilterStmt::create(db, default_table, &table_map, select_sql.conditions, where_filter);
   if (rc != RC::SUCCESS) {
     LOG_WARN("cannot construct filter stmt");
     return rc;
@@ -388,9 +388,9 @@ RC SelectStmt::create(Db *db, SelectSqlNode &select_sql, Stmt *&stmt,
 
 
   // create filter statement in `having` statement
-  FilterStmt *filter_stmt_having = nullptr;
+  FilterStmt *having_filter = nullptr;
   if (!select_sql.havings.empty()) {
-    RC rc = FilterStmt::create(db, default_table, &table_map, select_sql.havings, filter_stmt_having);
+    RC rc = FilterStmt::create(db, default_table, &table_map, select_sql.havings, having_filter);
     if (rc != RC::SUCCESS) {
       LOG_WARN("cannot construct filter stmt");
       return rc;
@@ -400,15 +400,15 @@ RC SelectStmt::create(Db *db, SelectSqlNode &select_sql, Stmt *&stmt,
   // everything alright
   auto *select_stmt = new SelectStmt();
 
-  select_stmt->tables_.swap(tables);
-  select_stmt->table_alias_.swap(tables_alias);
-  select_stmt->query_expressions_.swap(bound_expressions);
-  select_stmt->filter_stmt_ = filter_stmt;
-  select_stmt->group_by_.swap(group_by_expressions);
-  select_stmt->filter_stmt_having_ = filter_stmt_having;
-  select_stmt->order_by_exprs_.swap(order_by_exprs);
-  select_stmt->order_by_descs_.swap(order_by_descs);
-  select_stmt->limit_ = select_sql.limit;
+  select_stmt->target_tables_.swap(tables);
+  select_stmt->table_aliases_.swap(table_aliases);
+  select_stmt->select_exprs_.swap(bound_select_exprs);
+  select_stmt->where_filter_ = where_filter;
+  select_stmt->group_by_exprs_.swap(bound_group_by_exprs);
+  select_stmt->having_filter_ = having_filter;
+  select_stmt->sort_exprs_.swap(bound_sort_exprs);
+  select_stmt->sort_desc_flags_.swap(bound_sort_desc_flags);
+  select_stmt->max_rows_ = select_sql.limit;
   stmt = select_stmt;
   return RC::SUCCESS;
 }

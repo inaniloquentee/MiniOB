@@ -50,30 +50,30 @@ public:
     std::shared_ptr<std::unordered_map<string, string>> field_alias2name);
 
 public:
-  const std::vector<Table *> &tables() const { return tables_; }
-  FilterStmt                 *filter_stmt() const { return filter_stmt_; }
-  FilterStmt                 *filter_stmt_having() const { return filter_stmt_having_; }
+  const std::vector<Table *> &tables() const { return target_tables_; }
+  FilterStmt                 *filter_stmt() const { return where_filter_; }
+  FilterStmt                 *filter_stmt_having() const { return having_filter_; }
 
-  std::vector<std::unique_ptr<Expression>> &query_expressions() { return query_expressions_; }
-  std::vector<std::unique_ptr<Expression>> &group_by() { return group_by_; }
-  std::vector<std::unique_ptr<Expression>> &order_by_exprs() { return order_by_exprs_; }
-  std::vector<bool>                        &order_by_descs() { return order_by_descs_; }
+  std::vector<std::unique_ptr<Expression>> &query_expressions() { return select_exprs_; }
+  std::vector<std::unique_ptr<Expression>> &group_by() { return group_by_exprs_; }
+  std::vector<std::unique_ptr<Expression>> &order_by_exprs() { return sort_exprs_; }
+  std::vector<bool>                        &order_by_descs() { return sort_desc_flags_; }
 
-  std::vector<std::unique_ptr<Expression>> query_expressions_;
-  std::vector<Table *>                     tables_;
-  std::vector<std::string>                 table_alias_;
-  FilterStmt                              *filter_stmt_ = nullptr;
-  std::vector<std::unique_ptr<Expression>> group_by_;
-  FilterStmt                              *filter_stmt_having_ = nullptr;
-  std::vector<std::unique_ptr<Expression>> order_by_exprs_;
-  std::vector<bool>                        order_by_descs_;
-  int                                      limit_ = -1;  // -1 表示不限制
+  std::vector<std::unique_ptr<Expression>> select_exprs_;
+  std::vector<Table *>                     target_tables_;
+  std::vector<std::string>                 table_aliases_;
+  FilterStmt                              *where_filter_ = nullptr;
+  std::vector<std::unique_ptr<Expression>> group_by_exprs_;
+  FilterStmt                              *having_filter_ = nullptr;
+  std::vector<std::unique_ptr<Expression>> sort_exprs_;
+  std::vector<bool>                        sort_desc_flags_;
+  int                                      max_rows_ = -1;  // -1 表示不限制
 
   std::vector<FieldMeta> get_query_fields() {
     // 此方法用于 Create-Table-Select
     std::vector<FieldMeta> query_fields;
 
-    for (auto &expr : query_expressions_) {
+    for (auto &expr : select_exprs_) {
       if (expr->type() == ExprType::FIELD) {
         // 此时已经将所有的 UnboundFieldExpr 转换为 FieldExpr
         auto field_expr = static_cast<FieldExpr *>(expr.get());
@@ -103,8 +103,8 @@ public:
   }
 
   bool has_special_queries() {
-    LOG_DEBUG("expr size: %d", query_expressions_.size());
-    for (auto &expr : query_expressions_) {
+    LOG_DEBUG("expr size: %d", select_exprs_.size());
+    for (auto &expr : select_exprs_) {
       LOG_DEBUG("expr type: %d", expr->type());
       if (expr->type() == ExprType::AGGREGATION ||
           expr->type() == ExprType::ARITHMETIC) {
@@ -115,6 +115,6 @@ public:
   }
 
   bool has_join() {
-    return tables_.size() > 1;
+    return target_tables_.size() > 1;
   }
 };
