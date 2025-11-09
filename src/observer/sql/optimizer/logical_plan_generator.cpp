@@ -379,10 +379,17 @@ RC LogicalPlanGenerator::create_plan(ExplainStmt *explain_stmt, unique_ptr<Logic
 
   Stmt *nested_stmt = explain_stmt->child();
 
-  RC result_status = create(nested_stmt, child_node);
+<<<<<<< Updated upstream
+  RC result_status = create(child_stmt, child_node);
   if (result_status != RC::SUCCESS) {
     LOG_WARN("failed to create explain's child operator. result_status=%s", strrc(result_status));
     return result_status;
+=======
+  RC rc = create(nested_stmt, child_oper);
+  if (rc != RC::SUCCESS) {
+    LOG_WARN("failed to create explain's child operator. rc=%s", strrc(rc));
+    return rc;
+>>>>>>> Stashed changes
   }
 
   logical_operator = unique_ptr<LogicalOperator>(new ExplainLogicalOperator);
