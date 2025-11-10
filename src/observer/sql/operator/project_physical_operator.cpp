@@ -39,8 +39,8 @@ RC ProjectPhysicalOperator::open(Trx *trx)
 
   RC                status_code    = child_op->open(trx);
   if (status_code != RC::SUCCESS) {
-    LOG_WARN("failed to open child_operator operator: %s", strrc(operation_result));
-    return operation_result;
+    LOG_WARN("failed to open child_operator operator: %s", strrc(status_code));
+    return status_code;
   }
 
   return RC::SUCCESS;

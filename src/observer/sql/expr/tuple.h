@@ -63,7 +63,7 @@ public:
   const TupleCellSpec &cell_at(int idx) const { return cells_[idx]; }
 
 private:
-  std::std::vector<TupleCellSpec> cells_;
+  std::vector<TupleCellSpec> cells_;
 };
 
 /**
@@ -104,19 +104,19 @@ public:
   {
     std::string str_val;
     const int   cell_num = this->cell_num();
-    for (int idx = 0; i < cell_num - 1; i++) {
+    for (int i = 0; i < cell_num - 1; i++) {
       Value cell;
       cell_at(i, cell);
-      str += cell.to_string();
-      str += ", ";
+      str_val += cell.to_string();
+      str_val += ", ";
     }
 
     if (cell_num > 0) {
       Value cell;
       cell_at(cell_num - 1, cell);
-      str += cell.to_string();
+      str_val += cell.to_string();
     }
-    return str;
+    return str_val;
   }
 
   virtual RC compare(const Tuple &other, int &result) const
@@ -136,14 +136,14 @@ public:
 
     Value this_value;
     Value other_value;
-    for (int idx = 0; i < this_cell_num; i++) {
-      rc = this->cell_at(i, this_value);
-      if (OB_FAIL(rc)) {
+    for (int i = 0; i < this_cell_num; i++) {
+      result_code = this->cell_at(i, this_value);
+      if (OB_FAIL(result_code)) {
         return result_code;
       }
 
-      rc = other.cell_at(i, other_value);
-      if (OB_FAIL(rc)) {
+      result_code = other.cell_at(i, other_value);
+      if (OB_FAIL(result_code)) {
         return result_code;
       }
 
@@ -191,13 +191,13 @@ public:
     bitmap        = std::make_unique<Bitmap>(record->data() + null_bitmap_start, speces_.size());
   }
 
-  void set_schema(const Table *tbl_ptr, const std::std::vector<FieldMeta> *fields)
+  void set_schema(const Table *tbl_ptr, const std::vector<FieldMeta> *fields)
   {
     table_ = tbl_ptr;
     speces_.clear();
     speces_.reserve(fields->size());
     for (const FieldMeta &field : *fields) {
-      speces_.push_back(std::make_unique<FieldExpr>(table, &field));
+      speces_.push_back(std::make_unique<FieldExpr>(tbl_ptr, &field));
     }
     null_bitmap_start = 0;
     for (const auto &trxField : tbl_ptr->table_meta().trx_fields()) {
@@ -209,14 +209,14 @@ public:
 
   RC cell_at(int idx_val, Value &cell) const override
   {
-    if (index < 0 || index >= static_cast<int>(speces_.size())) {
-      LOG_WARN("invalid argument. index=%d", index);
+    if (idx_val < 0 || idx_val >= static_cast<int>(speces_.size())) {
+      LOG_WARN("invalid argument. index=%d", idx_val);
       return RC::INVALID_ARGUMENT;
     }
 
-    const FieldExpr *field_expr = speces_[index].get();
-    const FieldMeta *field_meta = field_expr_ptr->field().meta();
-    if (bitmap->get_bit(index)) {
+    const FieldExpr *field_expr = speces_[idx_val].get();
+    const FieldMeta *field_meta = field_expr->field().meta();
+    if (bitmap->get_bit(idx_val)) {
       cell.set_null();
       return RC::SUCCESS;
     }
@@ -246,13 +246,13 @@ public:
   /// 传入 data，将在 data 表示的记录上更新
   RC set_cell_at(int idx_val, Value &cell, char *data = nullptr) const
   {
-    if (index < 0 || index >= static_cast<int>(speces_.size())) {
-      LOG_WARN("invalid argument. index=%d", index);
+    if (idx_val < 0 || idx_val >= static_cast<int>(speces_.size())) {
+      LOG_WARN("invalid argument. index=%d", idx_val);
       return RC::INVALID_ARGUMENT;
     }
 
-    const FieldExpr *field_expr = speces_[index].get();
-    const FieldMeta *field_meta = field_expr_ptr->field().meta();
+    const FieldExpr *field_expr = speces_[idx_val].get();
+    const FieldMeta *field_meta = field_expr->field().meta();
 
     // size_t length = std::max(cell.data_length(), field_meta->len());
     size_t length;
@@ -316,7 +316,7 @@ public:
 
   RC spec_at(int idx_val, TupleCellSpec &spec) const override
   {
-    const Field &field = speces_[index]->field();
+    const Field &field = speces_[idx_val]->field();
     spec               = TupleCellSpec(table_->name(), field.field_name());
     return RC::SUCCESS;
   }
@@ -337,11 +337,11 @@ public:
       return RC::NOTFOUND;
     }
 
-    for (size_t idx = 0; i < speces_.size(); ++i) {
+    for (size_t idx = 0; idx < speces_.size(); ++idx) {
       const FieldExpr *field_expr = speces_[idx].get();
-      const Field     &field      = field_expr_ptr->field();
+      const Field     &field      = field_expr->field();
       if (0 == strcmp(field_name, field.field_name())) {
-        return cell_at(i, cell);
+        return cell_at(idx, cell);
       }
     }
     return RC::NOTFOUND;
@@ -350,11 +350,11 @@ public:
 #if 0
   RC cell_spec_at(int idx_val, const TupleCellSpec *&spec) const override
   {
-    if (index < 0 || index >= static_cast<int>(speces_.size())) {
-      LOG_WARN("invalid argument. index=%d", index);
+    if (idx_val < 0 || idx_val >= static_cast<int>(speces_.size())) {
+      LOG_WARN("invalid argument. index=%d", idx_val);
       return RC::INVALID_ARGUMENT;
     }
-    spec = speces_[index];
+    spec = speces_[idx_val];
     return RC::SUCCESS;
   }
 #endif
@@ -368,14 +368,14 @@ public:
   // 在多表的情况下，rowtuple 中的 cell 可能来自不同表的 tuple，他们都有自己的 rid 和 table_name
   // 这里需要记录这种信息，用于多表下的 view 的字段update
   // 在 tablescan 中，这三个字段会被更新。
-  std::std::vector<RID> rid_list_;
-  std::std::vector<std::string> table_name_list_;
-  // std::std::vector<size_t> cells_raw_info_idx_;
+  std::vector<RID> rid_list_;
+  std::vector<std::string> table_name_list_;
+  // std::vector<size_t> cells_raw_info_idx_;
 
 private:
   Record                                 *record_ = nullptr;
   const Table                            *table_  = nullptr;
-  std::std::vector<std::unique_ptr<FieldExpr>> speces_;
+  std::vector<std::unique_ptr<FieldExpr>> speces_;
   std::unique_ptr<Bitmap>                 bitmap            = nullptr;
   int32_t                                 null_bitmap_start = 0;
 };
@@ -392,33 +392,33 @@ public:
   ProjectTuple()          = default;
   virtual ~ProjectTuple() = default;
 
-  void set_expressions(std::std::vector<std::unique_ptr<Expression>> &&expressions)
+  void set_expressions(std::vector<std::unique_ptr<Expression>> &&expressions)
   {
     expressions_ = std::move(expressions);
   }
 
-  auto get_expressions() const -> const std::std::vector<std::unique_ptr<Expression>> & { return expressions_; }
+  auto get_expressions() const -> const std::vector<std::unique_ptr<Expression>> & { return expressions_; }
 
-  void set_tuple(Tuple *tuple_ptr) { this->tuple_ = tuple; }
+  void set_tuple(Tuple *tuple_ptr) { this->tuple_ = tuple_ptr; }
 
   int cell_num() const override { return static_cast<int>(expressions_.size()); }
 
   RC cell_at(int idx_val, Value &cell) const override
   {
-    if (index < 0 || index >= cell_num()) {
+    if (idx_val < 0 || idx_val >= cell_num()) {
       return RC::INTERNAL;
     }
     if (tuple_ == nullptr) {
       return RC::INTERNAL;
     }
 
-    Expression *expr_ptr = expressions_[index].get();
+    Expression *expr_ptr = expressions_[idx_val].get();
     return expr_ptr->get_value(*tuple_, cell);
   }
 
   RC spec_at(int idx_val, TupleCellSpec &spec) const override
   {
-    spec = TupleCellSpec(expressions_[index]->name());
+    spec = TupleCellSpec(expressions_[idx_val]->name());
     return RC::SUCCESS;
   }
 
@@ -427,15 +427,15 @@ public:
 #if 0
   RC cell_spec_at(int idx_val, const TupleCellSpec *&spec) const override
   {
-    if (index < 0 || index >= static_cast<int>(speces_.size())) {
+    if (idx_val < 0 || idx_val >= static_cast<int>(speces_.size())) {
       return RC::NOTFOUND;
     }
-    spec = speces_[index];
+    spec = speces_[idx_val];
     return RC::SUCCESS;
   }
 #endif
 private:
-  std::std::vector<std::unique_ptr<Expression>> expressions_;
+  std::vector<std::unique_ptr<Expression>> expressions_;
   Tuple                                   *tuple_ = nullptr;
 };
 
@@ -450,30 +450,30 @@ public:
   ValueListTuple()          = default;
   virtual ~ValueListTuple() = default;
 
-  void set_names(const std::std::vector<TupleCellSpec> &specs) { specs_ = specs; }
-  void set_cells(const std::std::vector<Value> &cells) { cells_ = cells; }
+  void set_names(const std::vector<TupleCellSpec> &specs) { specs_ = specs; }
+  void set_cells(const std::vector<Value> &cells) { cells_ = cells; }
 
   virtual int cell_num() const override { return static_cast<int>(cells_.size()); }
 
-  std::std::vector<Value> cells() const { return cells_; }
+  std::vector<Value> cells() const { return cells_; }
 
   virtual RC cell_at(int idx_val, Value &cell) const override
   {
-    if (index < 0 || index >= cell_num()) {
+    if (idx_val < 0 || idx_val >= cell_num()) {
       return RC::NOTFOUND;
     }
 
-    cell = cells_[index];
+    cell = cells_[idx_val];
     return RC::SUCCESS;
   }
 
   RC spec_at(int idx_val, TupleCellSpec &spec) const override
   {
-    if (index < 0 || index >= cell_num()) {
+    if (idx_val < 0 || idx_val >= cell_num()) {
       return RC::NOTFOUND;
     }
 
-    spec = specs_[index];
+    spec = specs_[idx_val];
     return RC::SUCCESS;
   }
 
@@ -482,7 +482,7 @@ public:
     ASSERT(cells_.size() == specs_.size(), "cells_.size()=%d, specs_.size()=%d", cells_.size(), specs_.size());
 
     const int sz = static_cast<int>(specs_.size());
-    for (int idx = 0; i < size; i++) {
+    for (int idx = 0; idx < sz; idx++) {
       if (specs_[idx].equals(spec)) {
         cell = cells_[idx];
         return RC::SUCCESS;
@@ -495,17 +495,17 @@ public:
   static RC make(const Tuple &tuple, ValueListTuple &value_list)
   {
     const int cell_num = tuple.cell_num();
-    for (int idx = 0; i < cell_num; i++) {
+    for (int idx = 0; idx < cell_num; idx++) {
       Value cell;
-      RC    rc = tuple.cell_at(i, cell);
+      RC    rc = tuple.cell_at(idx, cell);
       if (OB_FAIL(rc)) {
-        return result_code;
+        return rc;
       }
 
       TupleCellSpec spec;
-      rc = tuple.spec_at(i, spec);
+      rc = tuple.spec_at(idx, spec);
       if (OB_FAIL(rc)) {
-        return result_code;
+        return rc;
       }
 
       value_list.cells_.push_back(cell);
@@ -515,8 +515,8 @@ public:
   }
 
 private:
-  std::std::vector<Value>         cells_;
-  std::std::vector<TupleCellSpec> specs_;
+  std::vector<Value>         cells_;
+  std::vector<TupleCellSpec> specs_;
 };
 
 /**
@@ -539,12 +539,12 @@ public:
   RC cell_at(int idx_val, Value &val) const override
   {
     const int left_cell_num = left_->cell_num();
-    if (index >= 0 && index < left_cell_num) {
-      return left_->cell_at(index, value);
+    if (idx_val >= 0 && idx_val < left_cell_num) {
+      return left_->cell_at(idx_val, val);
     }
 
-    if (index >= left_cell_num && index < left_cell_num + right_->cell_num()) {
-      return right_->cell_at(index - left_cell_num, value);
+    if (idx_val >= left_cell_num && idx_val < left_cell_num + right_->cell_num()) {
+      return right_->cell_at(idx_val - left_cell_num, val);
     }
 
     return RC::NOTFOUND;
@@ -553,12 +553,12 @@ public:
   RC spec_at(int idx_val, TupleCellSpec &spec) const override
   {
     const int left_cell_num = left_->cell_num();
-    if (index >= 0 && index < left_cell_num) {
-      return left_->spec_at(index, spec);
+    if (idx_val >= 0 && idx_val < left_cell_num) {
+      return left_->spec_at(idx_val, spec);
     }
 
-    if (index >= left_cell_num && index < left_cell_num + right_->cell_num()) {
-      return right_->spec_at(index - left_cell_num, spec);
+    if (idx_val >= left_cell_num && idx_val < left_cell_num + right_->cell_num()) {
+      return right_->spec_at(idx_val - left_cell_num, spec);
     }
 
     return RC::NOTFOUND;
@@ -566,12 +566,12 @@ public:
 
   RC find_cell(const TupleCellSpec &spec, Value &val) const override
   {
-    RC result_code = left_->find_cell(spec, value);
-    if (rc == RC::SUCCESS || rc != RC::NOTFOUND) {
+    RC result_code = left_->find_cell(spec, val);
+    if (result_code == RC::SUCCESS || result_code != RC::NOTFOUND) {
       return result_code;
     }
 
-    return right_->find_cell(spec, value);
+    return right_->find_cell(spec, val);
   }
 
 private:

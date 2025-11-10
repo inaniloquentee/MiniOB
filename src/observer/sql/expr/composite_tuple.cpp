@@ -28,11 +28,12 @@ int CompositeTuple::cell_num() const
 
 RC CompositeTuple::cell_at(int idx_val, Value &cell) const
 {
+  int remaining_idx = idx_val;
   for (const auto &tuple : tuples_) {
-    if (index < tuple->cell_num()) {
-      return tuple->cell_at(index, cell);
+    if (remaining_idx < tuple->cell_num()) {
+      return tuple->cell_at(remaining_idx, cell);
     } else {
-      index -= tuple->cell_num();
+      remaining_idx -= tuple->cell_num();
     }
   }
   return RC::NOTFOUND;
@@ -40,11 +41,12 @@ RC CompositeTuple::cell_at(int idx_val, Value &cell) const
 
 RC CompositeTuple::spec_at(int idx_val, TupleCellSpec &spec) const
 {
+  int remaining_idx = idx_val;
   for (const auto &tuple : tuples_) {
-    if (index < tuple->cell_num()) {
-      return tuple->spec_at(index, spec);
+    if (remaining_idx < tuple->cell_num()) {
+      return tuple->spec_at(remaining_idx, spec);
     } else {
-      index -= tuple->cell_num();
+      remaining_idx -= tuple->cell_num();
     }
   }
   return RC::NOTFOUND;
@@ -54,8 +56,8 @@ RC CompositeTuple::find_cell(const TupleCellSpec &spec, Value &cell) const
 {
   RC result_code = RC::NOTFOUND;
   for (const auto &tuple : tuples_) {
-    rc = tuple->find_cell(spec, cell);
-    if (OB_SUCC(rc)) {
+    result_code = tuple->find_cell(spec, cell);
+    if (OB_SUCC(result_code)) {
       break;
     }
   }
@@ -66,6 +68,6 @@ void CompositeTuple::add_tuple(unique_ptr<Tuple> tuple) { tuples_.push_back(std:
 
 Tuple &CompositeTuple::tuple_at(size_t idx_val) 
 { 
-  ASSERT(index < tuples_.size(), "index=%d, tuples_size=%d", index, tuples_.size());
-  return *tuples_[index]; 
+  ASSERT(idx_val < tuples_.size(), "index=%zu, tuples_size=%zu", idx_val, tuples_.size());
+  return *tuples_[idx_val]; 
 }

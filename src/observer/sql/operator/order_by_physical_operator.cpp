@@ -41,8 +41,8 @@ RC OrderByPhysicalOperator::open(Trx *trx)
 
   RC                status_code    = child_op->open(trx);
   if (status_code != RC::SUCCESS) {
-    LOG_WARN("failed to open child_operator operator: %s", strrc(operation_result));
-    return operation_result;
+    LOG_WARN("failed to open child_operator operator: %s", strrc(status_code));
+    return status_code;
   }
 
   // while (child_op->next() == RC::SUCCESS) {
@@ -54,13 +54,13 @@ RC OrderByPhysicalOperator::open(Trx *trx)
   }
 
   if (status_code != RC::RECORD_EOF) {
-    LOG_WARN("ORDER-BY: failed to get next tuple. status_code=%s", strrc(operation_result));
-    return operation_result;
+    LOG_WARN("ORDER-BY: failed to get next tuple. status_code=%s", strrc(status_code));
+    return status_code;
   }
 
   // 由于 null 在排序中被当成最小值，所以需要对 null 值进行特殊处理
   std::sort(tuples_.begin(), tuples_.end(), [this](const std::unique_ptr<ValueListTuple> &left, const std::unique_ptr<ValueListTuple> &right) {
-    for (size_t index_val = 0; i < order_by_exprs_.size(); index_val++) {
+    for (size_t index_val = 0; index_val < order_by_exprs_.size(); index_val++) {
       Value left_value;
       order_by_exprs_[index_val]->get_value(*left, left_value);
       Value right_value;

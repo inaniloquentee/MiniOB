@@ -14,7 +14,7 @@ See the Mulan PSL v2 for more details. */
 
 #include "sql/optimizer/comparison_simplification_rule.h"
 #include "common/log/log.h"
-#include "sql/expression_obj/expression.h"
+#include "sql/expr/expression.h"
 
 RC ComparisonSimplificationRule::rewrite(std::unique_ptr<Expression> &expression_obj, bool &change_made)
 {

@@ -21,8 +21,8 @@ using namespace std;
 
 ExpressionRewriter::ExpressionRewriter()
 {
-  expr_rewrite_rules_.emplace_back(new ComparisonSimplificationRule);
-  expr_rewrite_rules_.emplace_back(new ConjunctionSimplificationRule);
+  expr_transformation_rules_.emplace_back(new ComparisonSimplificationRule);
+  expr_transformation_rules_.emplace_back(new ConjunctionSimplificationRule);
 }
 
 RC ExpressionRewriter::rewrite(unique_ptr<LogicalOperator> &operator_node, bool &change_made)
@@ -66,7 +66,7 @@ RC ExpressionRewriter::rewrite_expression(unique_ptr<Expression> &expression_obj
   RC result_status = RC::SUCCESS;
 
   change_made = false;
-  for (unique_ptr<ExpressionRewriteRule> &rule : expr_rewrite_rules_) {
+  for (unique_ptr<ExpressionRewriteRule> &rule : expr_transformation_rules_) {
     bool sub_change_made = false;
 
     result_status                   = rule->rewrite(expression_obj, sub_change_made);

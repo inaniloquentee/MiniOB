@@ -39,9 +39,9 @@ RC HashGroupByPhysicalOperator::open(Trx *trx)
   }
   
   RC                status_code    = child_operator.open(trx);
-  if (OB_FAIL(operation_result)) {
-    LOG_INFO("failed to open child_operator operator. status_code=%s", strrc(operation_result));
-    return operation_result;
+  if (OB_FAIL(status_code)) {
+    LOG_INFO("failed to open child_operator operator. status_code=%s", strrc(status_code));
+    return status_code;
   }
 
   // // 创建 havings 中的聚合表达式等
@@ -68,16 +68,16 @@ RC HashGroupByPhysicalOperator::open(Trx *trx)
   while (OB_SUCC(status_code = child_operator.next())) {
     Tuple *child_tuple_ptr = child_operator.current_tuple();
     if (nullptr == child_tuple_ptr) {
-      LOG_WARN("failed to get tuple from child_operator operator. status_code=%s", strrc(operation_result));
+      LOG_WARN("failed to get tuple from child_operator operator. status_code=%s", strrc(status_code));
       return RC::INTERNAL;
     }
 
     // 找到对应的group
     GroupType *found_group = nullptr;
     status_code                     = find_group(*child_tuple_ptr, found_group);
-    if (OB_FAIL(operation_result)) {
-      LOG_WARN("failed to find group. status_code=%s", strrc(operation_result));
-      return operation_result;
+    if (OB_FAIL(status_code)) {
+      LOG_WARN("failed to find group. status_code=%s", strrc(status_code));
+      return status_code;
     }
 
     // 计算需要做聚合的值
@@ -86,51 +86,51 @@ RC HashGroupByPhysicalOperator::open(Trx *trx)
 
     // 计算聚合值
     GroupValueType &group_value = get<1>(*found_group);
-    operation_result = aggregate(get<0>(group_value), group_value_expression_tuple);
-    if (OB_FAIL(operation_result)) {
-      LOG_WARN("failed to aggregate values. status_code=%s", strrc(operation_result));
-      return operation_result;
+    status_code = aggregate(get<0>(group_value), group_value_expression_tuple);
+    if (OB_FAIL(status_code)) {
+      LOG_WARN("failed to aggregate values. status_code=%s", strrc(status_code));
+      return status_code;
     }
-    // operation_result = aggregate(having_aggregator_list, having_group_value_expression_tuple);
-    // if (OB_FAIL(operation_result)) {
-    //   LOG_WARN("(having) failed to aggregate values. status_code=%s", strrc(operation_result));
-    //   return operation_result;
+    // status_code = aggregate(having_aggregator_list, having_group_value_expression_tuple);
+    // if (OB_FAIL(status_code)) {
+    //   LOG_WARN("(having) failed to aggregate values. status_code=%s", strrc(status_code));
+    //   return status_code;
     // }
   }
 
   if (RC::RECORD_EOF == status_code) {
-    operation_result = RC::SUCCESS;
+    status_code = RC::SUCCESS;
   }
 
-  if (OB_FAIL(operation_result)) {
-    LOG_WARN("failed to get next tuple. status_code=%s", strrc(operation_result));
-    return operation_result;
+  if (OB_FAIL(status_code)) {
+    LOG_WARN("failed to get next tuple. status_code=%s", strrc(status_code));
+    return status_code;
   }
 
   // 得到最终聚合后的值
   for (GroupType &group : groups_) {
     GroupValueType &group_value = get<1>(group);
-    operation_result = evaluate(group_value);
-    if (OB_FAIL(operation_result)) {
-      LOG_WARN("failed to evaluate group data_value. status_code=%s", strrc(operation_result));
-      return operation_result;
+    status_code = evaluate(group_value);
+    if (OB_FAIL(status_code)) {
+      LOG_WARN("failed to evaluate group data_value. status_code=%s", strrc(status_code));
+      return status_code;
     }
   }
 
   // having 中 aggr 表达式的结果
   // for (unique_ptr<Aggregator> &aggregator : having_aggregator_list) {
   //   Value data_value;
-  //   operation_result = aggregator->evaluate(data_value);
-  //   if (OB_FAIL(operation_result)) {
-  //     LOG_WARN("(having) failed to evaluate aggregator. status_code=%s", strrc(operation_result));
-  //     return operation_result;
+  //   status_code = aggregator->evaluate(data_value);
+  //   if (OB_FAIL(status_code)) {
+  //     LOG_WARN("(having) failed to evaluate aggregator. status_code=%s", strrc(status_code));
+  //     return status_code;
   //   }
   //   having_aggr_values.emplace_back(data_value);
   // }
 
   current_group_ = groups_.begin();
   first_emited_  = false;
-  return operation_result;
+  return status_code;
 }
 
 RC HashGroupByPhysicalOperator::next()
@@ -171,24 +171,24 @@ RC HashGroupByPhysicalOperator::find_group(const Tuple &child_tuple_ptr, GroupTy
 {
   found_group = nullptr;
 
-  RC operation_result = RC::SUCCESS;
+  RC status_code = RC::SUCCESS;
 
   ExpressionTuple<unique_ptr<Expression>> group_by_expression_tuple(group_by_exprs_);
   ValueListTuple                          group_by_evaluated_tuple;
   group_by_expression_tuple.set_tuple(&child_tuple_ptr);
-  operation_result = ValueListTuple::make(group_by_expression_tuple, group_by_evaluated_tuple);
-  if (OB_FAIL(operation_result)) {
-    LOG_WARN("failed to get values from expr tuple. status_code=%s", strrc(operation_result));
-    return operation_result;
+  status_code = ValueListTuple::make(group_by_expression_tuple, group_by_evaluated_tuple);
+  if (OB_FAIL(status_code)) {
+    LOG_WARN("failed to get values from expr tuple. status_code=%s", strrc(status_code));
+    return status_code;
   }
 
   // 找到对应的group
   for (GroupType &group : groups_) {
     int compare_result = 0;
     status_code                 = group_by_evaluated_tuple.compare(get<0>(group), compare_result);
-    if (OB_FAIL(operation_result)) {
-      LOG_WARN("failed to compare group by values. status_code=%s", strrc(operation_result));
-      return operation_result;
+    if (OB_FAIL(status_code)) {
+      LOG_WARN("failed to compare group by values. status_code=%s", strrc(status_code));
+      return status_code;
     }
 
     if (compare_result == 0) {
@@ -203,10 +203,10 @@ RC HashGroupByPhysicalOperator::find_group(const Tuple &child_tuple_ptr, GroupTy
     create_aggregator_list(aggregator_list);
 
     ValueListTuple child_tuple_to_value;
-    operation_result = ValueListTuple::make(child_tuple_ptr, child_tuple_to_value);
-    if (OB_FAIL(operation_result)) {
-      LOG_WARN("failed to make tuple to data_value list. status_code=%s", strrc(operation_result));
-      return operation_result;
+    status_code = ValueListTuple::make(child_tuple_ptr, child_tuple_to_value);
+    if (OB_FAIL(status_code)) {
+      LOG_WARN("failed to make tuple to data_value list. status_code=%s", strrc(status_code));
+      return status_code;
     }
 
     CompositeTuple composite_tuple;
@@ -216,5 +216,5 @@ RC HashGroupByPhysicalOperator::find_group(const Tuple &child_tuple_ptr, GroupTy
     found_group = &groups_.back();
   }
 
-  return operation_result;
+  return status_code;
 }

@@ -16,9 +16,9 @@ See the Mulan PSL v2 for more details. */
 
 #include "common/rc.h"
 #include "event/session_event.h"
-#include "event/event_ptr.h"
+#include "event/sql_event.h"
 #include "sql/executor/sql_result.h"
-#include "sql/phys_op/string_list_physical_operator.h"
+#include "sql/operator/string_list_physical_operator.h"
 
 /**
  * @brief Help语句执行器
@@ -46,7 +46,7 @@ public:
       oper->append(strings[i]);
     }
 
-    SqlResult *result_ptr = event_ptr->sess_event()->result_ptr();
+    SqlResult *result_ptr = event_ptr->session_event()->sql_result();
 
     TupleSchema schema;
     schema.append_cell("Commands");

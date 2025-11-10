@@ -24,10 +24,10 @@ template <typename ExprPointerType>
 class ExpressionTuple : public Tuple
 {
 public:
-  ExpressionTuple(const std::std::vector<ExprPointerType> &expressions) : expressions_(expressions) {}
+  ExpressionTuple(const std::vector<ExprPointerType> &expressions) : expressions_(expressions) {}
   virtual ~ExpressionTuple() = default;
 
-  void set_tuple(const Tuple *tuple_ptr) { child_tuple_ = tuple; }
+  void set_tuple(const Tuple *tuple_ptr) { child_tuple_ = tuple_ptr; }
 
   [[nodiscard]] const Tuple *child_tuple() const { return child_tuple_; }
 
@@ -35,21 +35,21 @@ public:
 
   RC cell_at(int idx_val, Value &cell) const override
   {
-    if (index < 0 || index >= cell_num()) {
+    if (idx_val < 0 || idx_val >= cell_num()) {
       return RC::INVALID_ARGUMENT;
     }
 
-    const ExprPointerType &expression = expressions_[index];
+    const ExprPointerType &expression = expressions_[idx_val];
     return get_value(expression, cell);
   }
 
   RC spec_at(int idx_val, TupleCellSpec &spec) const override
   {
-    if (index < 0 || index >= cell_num()) {
+    if (idx_val < 0 || idx_val >= cell_num()) {
       return RC::INVALID_ARGUMENT;
     }
 
-    const ExprPointerType &expression = expressions_[index];
+    const ExprPointerType &expression = expressions_[idx_val];
     spec                              = TupleCellSpec(expression->name());
     return RC::SUCCESS;
   }
@@ -58,16 +58,16 @@ public:
   {
     RC result_code = RC::SUCCESS;
     if (child_tuple_ != nullptr) {
-      rc = child_tuple_->find_cell(spec, cell);
-      if (OB_SUCC(rc)) {
+      result_code = child_tuple_->find_cell(spec, cell);
+      if (OB_SUCC(result_code)) {
         return result_code;
       }
     }
 
-    rc = RC::NOTFOUND;
+    result_code = RC::NOTFOUND;
     for (const ExprPointerType &expression : expressions_) {
       if (0 == strcmp(spec.alias(), expression->name())) {
-        rc = get_value(expression, cell);
+        result_code = get_value(expression, cell);
         break;
       }
     }
@@ -80,14 +80,14 @@ private:
   {
     RC result_code = RC::SUCCESS;
     if (child_tuple_ != nullptr) {
-      rc = expression->get_value(*child_tuple_, value);
+      result_code = expression->get_value(*child_tuple_, val);
     } else {
-      rc = expression->try_get_value(value);
+      result_code = expression->try_get_value(val);
     }
     return result_code;
   }
 
 private:
-  const std::std::vector<ExprPointerType> &expressions_;
+  const std::vector<ExprPointerType> &expressions_;
   const Tuple                        *child_tuple_ = nullptr;
 };

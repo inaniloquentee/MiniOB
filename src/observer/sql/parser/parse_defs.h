@@ -4,12 +4,6 @@ You can use this software according to the terms and conditions of the Mulan PSL
 You may obtain a copy of Mulan PSL v2 at:
          http://license.coscl.org.cn/MulanPSL2
 THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
-
-#include "common/value.h"
-#include <string>
-#include <vector>
-#include <memory>
-
 EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
 MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
 See the Mulan PSL v2 for more details. */
@@ -19,6 +13,12 @@ See the Mulan PSL v2 for more details. */
 //
 
 #pragma once
+
+#include "common/value.h"
+#include "common/type/attr_type.h"
+#include <string>
+#include <vector>
+#include <memory>
 
 
 
@@ -173,6 +173,8 @@ struct UpdateInfoNode
 {
   std::string attr;
   Expression *expr;
+  
+  UpdateInfoNode(std::string a, Expression *e) : attr(std::move(a)), expr(e) {}
 };
 
 /**

@@ -16,7 +16,7 @@ See the Mulan PSL v2 for more details. */
 
 #include "common/log/log.h"
 #include "event/session_event.h"
-#include "event/event_ptr.h"
+#include "event/sql_event.h"
 #include "session/session.h"
 #include "sql/stmt/create_table_stmt.h"
 #include "storage/db/db.h"
@@ -24,14 +24,14 @@ See the Mulan PSL v2 for more details. */
 RC CreateTableExecutor::execute(SQLStageEvent *event_ptr)
 {
   Stmt    *stmt    = event_ptr->stmt();
-  Session *session = event_ptr->sess_event()->session();
+  Session *session = event_ptr->session_event()->session();
   ASSERT(stmt->type() == StmtType::CREATE_TABLE,
       "create table executor can not run this command: %d",
       static_cast<int>(stmt->type()));
 
   CreateTableStmt *create_table_stmt = static_cast<CreateTableStmt *>(stmt);
 
-  const char *relation_name = create_table_stmt->relation_name().c_str();
+  const char *relation_name = create_table_stmt->table_name().c_str();
 
   RC result_code = RC::SUCCESS;
 
@@ -76,13 +76,13 @@ RC CreateTableExecutor::execute(SQLStageEvent *event_ptr)
         values_.push_back(value);
       }
       result_code = table_->make_record(static_cast<int>(values_.size()), values_.data(), record);
-      if (rc != RC::SUCCESS) {
-        LOG_WARN("failed to make record. rc=%s", strrc(rc));
+      if (result_code != RC::SUCCESS) {
+        LOG_WARN("failed to make record. rc=%s", strrc(result_code));
         return result_code;
       }
       result_code = trx->insert_record(table_, record);
-      if (rc != RC::SUCCESS) {
-        LOG_WARN("failed to insert record by transaction. rc=%s", strrc(rc));
+      if (result_code != RC::SUCCESS) {
+        LOG_WARN("failed to insert record by transaction. rc=%s", strrc(result_code));
       }
     }
     

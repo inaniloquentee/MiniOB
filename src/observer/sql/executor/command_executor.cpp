@@ -16,7 +16,6 @@ See the Mulan PSL v2 for more details. */
 
 #include "drop_table_executor.h"
 #include "common/log/log.h"
-#include "event/event_ptr.h"
 #include "sql/executor/create_index_executor.h"
 #include "sql/executor/create_table_executor.h"
 #include "sql/executor/create_view_executor.h"
@@ -112,7 +111,7 @@ RC CommandExecutor::execute(SQLStageEvent *event_ptr)
 
   if (OB_SUCC(result_code) && stmt_type_ddl(statement_ptr->type())) {
     // 每次做完DDL之后，做一次sync，保证元数据与日志保持一致
-    result_code = event_ptr->sess_event()->session()->get_current_db()->sync();
+    result_code = event_ptr->session_event()->session()->get_current_db()->sync();
     LOG_INFO("sync db after ddl. rc=%d", result_code);
   }
 

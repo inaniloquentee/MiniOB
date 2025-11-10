@@ -4,18 +4,6 @@ You can use this software according to the terms and conditions of the Mulan PSL
 You may obtain a copy of Mulan PSL v2 at:
          http://license.coscl.org.cn/MulanPSL2
 THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
-
-#include "parse_stage.h"
-#include "common/conf/ini.h"
-#include "common/io/io.h"
-#include "common/lang/string.h"
-#include "common/log/log.h"
-#include "event/session_event_obj.h"
-#include "event/sql_event_obj.h"
-#include "query_text/parser/parse.h"
-#include <string.h>
-#include <string>
-
 EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
 MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
 See the Mulan PSL v2 for more details. */
@@ -24,7 +12,16 @@ See the Mulan PSL v2 for more details. */
 // Created by Longda on 2021/4/13.
 //
 
-
+#include "parse_stage.h"
+#include "common/conf/ini.h"
+#include "common/io/io.h"
+#include "common/lang/string.h"
+#include "common/log/log.h"
+#include "event/session_event.h"
+#include "event/sql_event.h"
+#include "sql/parser/parse.h"
+#include <string.h>
+#include <string>
 
 
 using namespace common;
@@ -33,8 +30,8 @@ RC ParseStage::handle_request(SQLStageEvent *sql_event_obj)
 {
   RC parse_result = RC::SUCCESS;
 
-  SqlResult         *sql_result = sql_event_obj->session_event_obj()->sql_result();
-  const std::string &query_text        = sql_event_obj->query_text();
+  SqlResult         *sql_result = sql_event_obj->session_event()->sql_result();
+  const std::string &query_text        = sql_event_obj->sql();
 
   ParsedSqlResult parsed_sql_result;
 

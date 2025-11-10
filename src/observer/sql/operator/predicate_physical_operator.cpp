@@ -18,7 +18,7 @@ See the Mulan PSL v2 for more details. */
 #include "storage/field/field.h"
 #include "storage/record/record.h"
 
-PredicatePhysicalOperator::PredicatePhysicalOperator(std::unique_ptr<Expression> expr) : expression_(std::move(expr_ptr))
+PredicatePhysicalOperator::PredicatePhysicalOperator(std::unique_ptr<Expression> expr) : expression_(std::move(expr))
 {
   ASSERT(expression_->value_type() == AttrType::BOOLEANS, "predicate's expr should be BOOLEAN type");
 }
@@ -40,11 +40,11 @@ RC PredicatePhysicalOperator::next()
   RC                status_code   = RC::SUCCESS;
   PhysicalOperator *physical_operator = children_.front().get();
 
-  while (RC::SUCCESS == (status_code = operator_ptr->next())) {
-    Tuple *tuple_ptr = operator_ptr->current_tuple();
-    if (nullptr == tuple) {
-      operation_result = RC::INTERNAL;
-      LOG_WARN("failed to get tuple from operator");
+  while (RC::SUCCESS == (status_code = physical_operator->next())) {
+    Tuple *tuple_ptr = physical_operator->current_tuple();
+    if (nullptr == tuple_ptr) {
+      status_code = RC::INTERNAL;
+      LOG_WARN("failed to get tuple_ptr from operator");
       break;
     }
 
@@ -53,21 +53,21 @@ RC PredicatePhysicalOperator::next()
       LOG_DEBUG("msg from predicate_phy_oper: we are in subquery");
       JoinedTuple *joined_tuple = new JoinedTuple();
       joined_tuple->set_left(outer_tuple);
-      joined_tuple->set_right(tuple);
-      tuple = joined_tuple;
+      joined_tuple->set_right(tuple_ptr);
+      tuple_ptr = joined_tuple;
     }
     
     Value data_value;
-    operation_result = expression_->get_value(*tuple, data_value, trx_);
+    status_code = expression_->get_value(*tuple_ptr, data_value, trx_);
     if (status_code != RC::SUCCESS) {
-      return operation_result;
+      return status_code;
     }
 
     if (data_value.get_boolean()) {
-      return operation_result;
+      return status_code;
     }
   }
-  return operation_result;
+  return status_code;
 }
 
 RC PredicatePhysicalOperator::close()

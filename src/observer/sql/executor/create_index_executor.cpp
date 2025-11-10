@@ -15,7 +15,7 @@ See the Mulan PSL v2 for more details. */
 #include "sql/executor/create_index_executor.h"
 #include "common/log/log.h"
 #include "event/session_event.h"
-#include "event/event_ptr.h"
+#include "event/sql_event.h"
 #include "session/session.h"
 #include "sql/stmt/create_index_stmt.h"
 #include "storage/table/table.h"
@@ -23,7 +23,7 @@ See the Mulan PSL v2 for more details. */
 RC CreateIndexExecutor::execute(SQLStageEvent *event_ptr)
 {
   Stmt    *stmt    = event_ptr->stmt();
-  Session *session = event_ptr->sess_event()->session();
+  Session *session = event_ptr->session_event()->session();
   ASSERT(stmt->type() == StmtType::CREATE_INDEX,
       "create idx executor can not run this command: %d",
       static_cast<int>(stmt->type()));
@@ -31,7 +31,7 @@ RC CreateIndexExecutor::execute(SQLStageEvent *event_ptr)
   CreateIndexStmt *create_index_stmt = static_cast<CreateIndexStmt *>(stmt);
 
   Trx   *trx   = session->current_trx();
-  Table *target_tbl = create_index_stmt->target_tbl();
+  Table *target_tbl = create_index_stmt->table();
   return target_tbl->create_index(
-      trx, create_index_stmt->field_metas(), create_index_stmt->index_identifier().c_str(), create_index_stmt->is_unique());
+      trx, create_index_stmt->field_metas(), create_index_stmt->index_name().c_str(), create_index_stmt->is_unique());
 }

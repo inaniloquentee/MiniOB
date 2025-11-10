@@ -133,7 +133,7 @@ public:
   /**
    * @brief 用于 ComparisonExpr 获得比较结果 `select`。
    */
-  virtual RC eval(Chunk &chunk, std::std::vector<uint8_t> &select) { return RC::UNIMPLEMENTED; }
+  virtual RC eval(Chunk &chunk, std::vector<uint8_t> &select) { return RC::UNIMPLEMENTED; }
 
   void set_alias(const std::string &alias) { alias_ = alias; }
   const char *alias() const { return alias_.c_str(); }
@@ -214,7 +214,7 @@ class FieldExpr : public Expression
 {
 public:
   FieldExpr() = default;
-  FieldExpr(const Table *tbl_ptr, const FieldMeta *field) : field_(table, field) {}
+  FieldExpr(const Table *tbl_ptr, const FieldMeta *field) : field_(Field(tbl_ptr, field)) {}
   FieldExpr(const Field &field) : field_(field) {}
 
   virtual ~FieldExpr() = default;
@@ -248,7 +248,7 @@ class ValueExpr : public Expression
 {
 public:
   ValueExpr() = default;
-  explicit ValueExpr(const Value &val) : value_(value) {}
+  explicit ValueExpr(const Value &val) : value_(val) {}
 
   virtual ~ValueExpr() = default;
 
@@ -258,7 +258,7 @@ public:
   RC get_column(Chunk &chunk, Column &column) override;
   RC try_get_value(Value &val) const override
   {
-    value = value_;
+    val = value_;
     return RC::SUCCESS;
   }
 
@@ -266,7 +266,7 @@ public:
   AttrType value_type() const override { return value_.attr_type(); }
   int      value_length() const override { return value_.length(); }
 
-  void         get_value(Value &val) const { value = value_; }
+  void         get_value(Value &val) const { val = value_; }
   const Value &get_value() const { return value_; }
 
 private:
@@ -321,7 +321,7 @@ public:
    * @brief 根据 ComparisonExpr 获得 `select` 结果。
    * select 的长度与chunk 的行数相同，表示每一行在ComparisonExpr 计算后是否会被输出。
    */
-  RC eval(Chunk &chunk, std::std::vector<uint8_t> &select) override;
+  RC eval(Chunk &chunk, std::vector<uint8_t> &select) override;
 
   std::unique_ptr<Expression> &left() { return left_; }
   std::unique_ptr<Expression> &right() { return right_; }
@@ -339,7 +339,7 @@ public:
   RC compare_value(const Value &left, const Value &right, bool &value) const;
 
   template <typename T>
-  RC compare_column(const Column &left, const Column &right, std::std::vector<uint8_t> &result) const;
+  RC compare_column(const Column &left, const Column &right, std::vector<uint8_t> &result) const;
 
 private:
   CompOp                      comp_;
@@ -363,7 +363,7 @@ public:
   };
 
 public:
-  ConjunctionExpr(Type type, std::std::vector<std::unique_ptr<Expression>> &children);
+  ConjunctionExpr(Type type, std::vector<std::unique_ptr<Expression>> &children);
   virtual ~ConjunctionExpr() = default;
 
   ExprType type() const override { return ExprType::CONJUNCTION; }
@@ -372,13 +372,13 @@ public:
 
   Type conjunction_type() const { return conjunction_type_; }
 
-  std::std::vector<std::unique_ptr<Expression>> &children() { return children_; }
+  std::vector<std::unique_ptr<Expression>> &children() { return children_; }
 
   bool has_rewrite_tried_ = false;
 
 private:
   Type                                     conjunction_type_;
-  std::std::vector<std::unique_ptr<Expression>> children_;
+  std::vector<std::unique_ptr<Expression>> children_;
 };
 
 /**
@@ -609,24 +609,24 @@ class ValueListExpr : public Expression
 {
 public:
   ValueListExpr() = default;
-  explicit ValueListExpr(const std::std::vector<Value> &values) : values_(values)
+  explicit ValueListExpr(const std::vector<Value> &values) : values_(values)
   {}
 
   virtual ~ValueListExpr() = default;
 
   RC get_value(const Tuple &tuple, Value &val, Trx *trx = nullptr) const override;
-  RC try_get_value(Value &val) const override { value = values_[0]; return RC::SUCCESS; }
+  RC try_get_value(Value &val) const override { val = values_[0]; return RC::SUCCESS; }
 
   ExprType type() const override { return ExprType::VALUES; }
 
   AttrType value_type() const override { return values_[0].attr_type(); }
 
-  void set_index(int idx_val) { index_ = index; }
+  void set_index(int idx_val) { index_ = idx_val; }
 
-  const std::std::vector<Value> &get_values() const { return values_; }
+  const std::vector<Value> &get_values() const { return values_; }
 
 private:
-  std::std::vector<Value> values_;
+  std::vector<Value> values_;
   mutable size_t index_ = 0;
 };
 

@@ -5,11 +5,11 @@
 // 注意，update 的时候不会使用索引
 RC UpdatePhysicalOperator::open(Trx *trx)
 {
-  auto &child_operator = children_[0];
-  RC    status_code    = child_op->open(trx);
-  if (OB_FAIL(operation_result)) {
-    LOG_WARN("child_operator operator open failed: %s", strrc(operation_result));
-    return operation_result;
+  auto *child_operator = children_[0].get();
+  RC    status_code    = child_operator->open(trx);
+  if (OB_FAIL(status_code)) {
+    LOG_WARN("child_operator operator open failed: %s", strrc(status_code));
+    return status_code;
   }
 
   unordered_map<string, Table *> base_table_map;
@@ -17,23 +17,23 @@ RC UpdatePhysicalOperator::open(Trx *trx)
     auto *view        = static_cast<View *>(table_);
     auto  base_tables = view->base_tables();
     for (auto *base_table : base_tables) {
-      base_table_map[base_tbl_ptr->name()] = base_table;
+      base_table_map[base_table->name()] = base_table;
 
       vector<size_t> update_field_idx;
       size_t index_val = 0;
       for (const auto &field_meta : field_metas_) { // UPDATE 中更新的字段
         auto table_name_in_view = view->find_base_table_name(field_meta.name());
-        if (table_name_in_view == base_tbl_ptr->name()) {
-          update_field_idx.push_back(i);
+        if (table_name_in_view == base_table->name()) {
+          update_field_idx.push_back(index_val);
         }
         index_val++;
       }
-      selected_update_field_idx_[base_tbl_ptr->name()] = update_field_idx;
+      selected_update_field_idx_[base_table->name()] = update_field_idx;
     }
   }
 
-  while (OB_SUCC(status_code = child_op->next())) {
-    Tuple *tuple_data_ = child_op->current_tuple();  // 获得当前正在更新的 tuple
+  while (OB_SUCC(status_code = child_operator->next())) {
+    Tuple *tuple_data_ = child_operator->current_tuple();  // 获得当前正在更新的 tuple
     auto   tuple  = dynamic_cast<RowTuple *>(tuple_data_);
     ASSERT(tuple != nullptr, "tuple cannot cast to RowTuple here!");
 
@@ -43,7 +43,7 @@ RC UpdatePhysicalOperator::open(Trx *trx)
         LOG_PANIC("update view: cell num %d is not equal to rid num %d", tuple->cell_num(), tuple->rid_list_.size());
         return RC::INTERNAL;
       }
-      for (size_t index_val = 0; i < tuple->rid_list_.size(); index_val++) {
+      for (size_t index_val = 0; index_val < tuple->rid_list_.size(); index_val++) {
         // 在多表的情况下，rowtuple 中的 cell 可能来自不同表的 tuple，他们都有自己的 rid 和 table_name
         auto tuple_table_name = tuple->table_name_list_[index_val];
         auto update_rid       = tuple->rid_list_[index_val];
@@ -60,20 +60,20 @@ RC UpdatePhysicalOperator::open(Trx *trx)
         }
         update_table = base_table_map[tuple_table_name];
         // 正式开始更新
-        operation_result = update_tbl_ptr->visit_record(update_rid, [this, tuple](Record &record) {
-          Record             old_record(rec_ptr);
+        status_code = update_table->visit_record(update_rid, [this, tuple](Record &record) {
+          Record             old_record(record);
           std::vector<Value> cells_to_update;  // 先存，防止有一个 field 更新异常导致部分写入。
-          // for (size_t index_val = 0; i < exprs_.size(); index_val++) {
-          std::vector<size_t> update_field_idx = selected_update_field_idx_[update_tbl_ptr->name()];
+          // for (size_t index_val = 0; index_val < exprs_.size(); index_val++) {
+          std::vector<size_t> update_field_idx = selected_update_field_idx_[update_table->name()];
           for (size_t index_val : update_field_idx) {
             Value cell;
-            RC    operation_result = exprs_[index_val]->get_value(*tuple, cell);
+            RC    status_code = exprs_[index_val]->get_value(*tuple, cell);
 
             // 子查询返回空值的情况
             if (status_code == RC::RECORD_EOF && field_metas_[index_val].nullable()) {
               cell.set_null();
-            } else if (OB_FAIL(operation_result)) {
-              LOG_WARN("cannot get data_value from expr: %s", strrc(operation_result));
+            } else if (OB_FAIL(status_code)) {
+              LOG_WARN("cannot get data_value from expr: %s", strrc(status_code));
             }
 
             if (cell.is_null() && !field_metas_[index_val].nullable()) {
@@ -93,8 +93,8 @@ RC UpdatePhysicalOperator::open(Trx *trx)
 
             if (cell.attr_type() != field_metas_[index_val].type()) {
               Value to_value;
-              operation_result = Value::cast_to(cell, field_metas_[index_val].type(), to_value);
-              if (OB_FAIL(operation_result)) {
+              status_code = Value::cast_to(cell, field_metas_[index_val].type(), to_value);
+              if (OB_FAIL(status_code)) {
                 LOG_WARN("cannot cast from %s to %s", attr_type_to_string(cell.attr_type()), attr_type_to_string(field_metas_[index_val].type()));
                 return RC::INVALID_ARGUMENT;
               }
@@ -110,16 +110,16 @@ RC UpdatePhysicalOperator::open(Trx *trx)
             cells_to_update.push_back(cell);
           }
 
-          for (size_t index_val = 0; i < cells_to_update.size(); ++i) {
+          for (size_t index_val = 0; index_val < cells_to_update.size(); ++index_val) {
             size_t field_metas_idx = update_field_idx[index_val];
             tuple->set_cell_at(field_metas_[field_metas_idx].field_id(), cells_to_update[index_val], record.data());
           }
 
           cells_to_update.clear();
-          RC operation_result = update_tbl_ptr->update_index(old_record, record, field_metas_);
-          if (OB_FAIL(operation_result)) {
-            LOG_WARN("update index failed: %s", strrc(operation_result));
-            return operation_result;
+          RC status_code = update_table->update_index(old_record, record, field_metas_);
+          if (OB_FAIL(status_code)) {
+            LOG_WARN("update index failed: %s", strrc(status_code));
+            return status_code;
           }
           return RC::SUCCESS;
         });
@@ -127,18 +127,18 @@ RC UpdatePhysicalOperator::open(Trx *trx)
 
     } else {
       // 非视图更新情况
-      operation_result = table_->visit_record(tuple->record().rid(), [this, tuple](Record &record) {
-        Record             old_record(rec_ptr);
+      status_code = table_->visit_record(tuple->record().rid(), [this, tuple](Record &record) {
+        Record             old_record(record);
         std::vector<Value> cells_to_update;  // 先存，防止有一个 field 更新异常导致部分写入。
-        for (size_t index_val = 0; i < exprs_.size(); index_val++) {
+        for (size_t index_val = 0; index_val < exprs_.size(); index_val++) {
           Value cell;
-          RC    operation_result = exprs_[index_val]->get_value(*tuple, cell);
+          RC    status_code = exprs_[index_val]->get_value(*tuple, cell);
 
           // 子查询返回空值的情况
           if (status_code == RC::RECORD_EOF && field_metas_[index_val].nullable()) {
             cell.set_null();
-          } else if (OB_FAIL(operation_result)) {
-            LOG_WARN("cannot get data_value from expr: %s", strrc(operation_result));
+          } else if (OB_FAIL(status_code)) {
+            LOG_WARN("cannot get data_value from expr: %s", strrc(status_code));
           }
 
           if (cell.is_null() && !field_metas_[index_val].nullable()) {
@@ -158,8 +158,8 @@ RC UpdatePhysicalOperator::open(Trx *trx)
 
           if (cell.attr_type() != field_metas_[index_val].type()) {
             Value to_value;
-            operation_result = Value::cast_to(cell, field_metas_[index_val].type(), to_value);
-            if (OB_FAIL(operation_result)) {
+            status_code = Value::cast_to(cell, field_metas_[index_val].type(), to_value);
+            if (OB_FAIL(status_code)) {
               LOG_WARN("cannot cast from %s to %s", attr_type_to_string(cell.attr_type()), attr_type_to_string(field_metas_[index_val].type()));
               return RC::INVALID_ARGUMENT;
             }
@@ -175,33 +175,33 @@ RC UpdatePhysicalOperator::open(Trx *trx)
           cells_to_update.push_back(cell);
         }
 
-        for (size_t index_val = 0; i < cells_to_update.size(); ++i) {
+        for (size_t index_val = 0; index_val < cells_to_update.size(); ++index_val) {
           tuple->set_cell_at(field_metas_[index_val].field_id(), cells_to_update[index_val], record.data());
         }
 
         cells_to_update.clear();
-        RC operation_result = table_->update_index(old_record, record, field_metas_);
-        if (OB_FAIL(operation_result)) {
-          LOG_WARN("update index failed: %s", strrc(operation_result));
-          return operation_result;
+        RC status_code = table_->update_index(old_record, record, field_metas_);
+        if (OB_FAIL(status_code)) {
+          LOG_WARN("update index failed: %s", strrc(status_code));
+          return status_code;
         }
         return RC::SUCCESS;
       });
     }
 
     if (status_code != RC::SUCCESS) {
-      return operation_result;
+      return status_code;
     }
   }
 
   if (status_code == RC::RECORD_EOF) {
-    operation_result = RC::SUCCESS;
+    status_code = RC::SUCCESS;
   }
 
-  child_op->close();
-  if (OB_FAIL(operation_result)) {
-    LOG_WARN("update index failed: %s", strrc(operation_result));
-    return operation_result;
+  children_[0]->close();
+  if (OB_FAIL(status_code)) {
+    LOG_WARN("update index failed: %s", strrc(status_code));
+    return status_code;
   }
   return RC::SUCCESS;
 }

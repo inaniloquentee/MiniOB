@@ -16,7 +16,6 @@ See the Mulan PSL v2 for more details. */
 
 #include "common/log/log.h"
 #include "event/session_event.h"
-#include "event/event_ptr.h"
 #include "session/session.h"
 #include "sql/stmt/create_view_stmt.h"
 #include "sql/stmt/select_stmt.h"
@@ -76,13 +75,13 @@ bool is_updatable) {
 
 RC CreateViewExecutor::execute(SQLStageEvent *event_ptr) {
     Stmt *statement_ptr = event_ptr->stmt();
-    Session *session = event_ptr->sess_event()->session();
+    Session *session = event_ptr->session_event()->session();
 
-    ASSERT(stmt->type() == StmtType::CREATE_VIEW,
+    ASSERT(statement_ptr->type() == StmtType::CREATE_VIEW,
     "create table executor can not run this command: %d",
-    static_cast<int>(stmt->type()));
+    static_cast<int>(statement_ptr->type()));
     
-    auto *create_view_stmt = static_cast<CreateViewStmt *>(stmt);
+    auto *create_view_stmt = static_cast<CreateViewStmt *>(statement_ptr);
     
     if (create_view_stmt->physical_operator() == nullptr) {
         LOG_PANIC("create view: select physical phys_op is null");
@@ -98,8 +97,8 @@ RC CreateViewExecutor::execute(SQLStageEvent *event_ptr) {
     // 走一遍 select 的物理算子，确保 select 语句没问题才能创建视图
     result_code = create_view_stmt->physical_operator()->open(session->current_trx());
     while (create_view_stmt->physical_operator()->next() == RC::SUCCESS);
-    if (rc != RC::SUCCESS && rc != RC::RECORD_EOF) {
-        LOG_ERROR("create view: failed to execute select phy oper. rc=%d", rc);
+    if (result_code != RC::SUCCESS && result_code != RC::RECORD_EOF) {
+        LOG_ERROR("create view: failed to execute select phy oper. result_code=%d", result_code);
         return result_code;
     }
 
@@ -116,36 +115,36 @@ RC CreateViewExecutor::execute(SQLStageEvent *event_ptr) {
 
     // 检查 __miniob_views__ 表是否存在
     Table *target_tbl = session->get_current_db()->find_table("__miniob_views__");
-    if (table == nullptr) {
+    if (target_tbl == nullptr) {
         // 建表
         std::vector<AttrInfoSqlNode> attr_infos;
         init_sys_view_table_attr_infos(attr_infos);
         result_code = session->get_current_db()->create_table("__miniob_views__", attr_infos, StorageFormat::ROW_FORMAT);
-        if (rc != RC::SUCCESS) {
-            LOG_WARN("failed to create table __miniob_views__. rc=%d", rc);
+        if (result_code != RC::SUCCESS) {
+            LOG_WARN("failed to create table __miniob_views__. result_code=%d", result_code);
             return result_code;
         }
-        table = session->get_current_db()->find_table("__miniob_views__");
+        target_tbl = session->get_current_db()->find_table("__miniob_views__");
     }
 
     Trx *trx = session->current_trx();
     Record record;
     std::vector<Value> values;
     make_view_values(values, create_view_stmt->attrs_name(), view_name, view_definition, is_updatable);
-    target_tbl->make_record(values.size(), values.data(), record);
-    if (rc != RC::SUCCESS) {
-        LOG_WARN("failed to make record. rc=%s", strrc(rc));
+    result_code = target_tbl->make_record(values.size(), values.data(), record);
+    if (result_code != RC::SUCCESS) {
+        LOG_WARN("failed to make record. result_code=%s", strrc(result_code));
         return result_code;
     }
-    result_code = trx->insert_record(table, record);
-    if (rc != RC::SUCCESS) {
-        LOG_WARN("failed to insert record by transaction. rc=%s", strrc(rc));
+    result_code = trx->insert_record(target_tbl, record);
+    if (result_code != RC::SUCCESS) {
+        LOG_WARN("failed to insert record by transaction. result_code=%s", strrc(result_code));
     }
 
     result_code = session->get_current_db()->add_view(view_name, create_view_stmt->attrs_name(), view_definition, is_updatable);
 
-    if (rc != RC::SUCCESS) {
-        LOG_WARN("failed to add view. rc=%d", rc);
+    if (result_code != RC::SUCCESS) {
+        LOG_WARN("failed to add view. result_code=%d", result_code);
     }
 
     return result_code;

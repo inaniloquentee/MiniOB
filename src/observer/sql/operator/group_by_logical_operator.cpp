@@ -13,7 +13,7 @@ See the Mulan PSL v2 for more details. */
 //
 
 #include "sql/operator/group_by_logical_operator.h"
-#include "sql/expr/expr.h"
+#include "sql/expr/expression.h"
 #include "common/log/log.h"
 #include <memory>
 

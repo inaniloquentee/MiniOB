@@ -20,12 +20,12 @@ void SumState<T>::update(const T *values, int sz)
 {
 #ifdef USE_SIMD
   if constexpr (std::is_same<T, float>::value) {
-    value += mm256_sum_ps(values, size);
+    value += mm256_sum_ps(values, sz);
   } else if constexpr (std::is_same<T, int>::value) {
-    value += mm256_sum_epi32(values, size);
+    value += mm256_sum_epi32(values, sz);
   }
 #else
-  for (int idx = 0; i < size; ++i) {
+  for (int idx = 0; idx < sz; ++idx) {
  	  value += values[idx];
   }
 #endif

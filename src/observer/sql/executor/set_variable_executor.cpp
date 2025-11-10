@@ -14,22 +14,22 @@ RC SetVariableExecutor::execute(SQLStageEvent *event_ptr)
 {
     RC result_code = RC::SUCCESS;
 
-    Session         *session = event_ptr->sess_event()->session();
+    Session         *session = event_ptr->session_event()->session();
     SetVariableStmt *stmt    = (SetVariableStmt *)event_ptr->stmt();
 
     const char  *var_name  = stmt->var_name();
     const Value &var_value = stmt->var_value();
     if (strcasecmp(var_name, "sql_debug") == 0) {
       bool bool_value = false;
-      rc              = var_value_to_boolean(var_value, bool_value);
-      if (rc == RC::SUCCESS) {
+      result_code              = var_value_to_boolean(var_value, bool_value);
+      if (result_code == RC::SUCCESS) {
         session->set_sql_debug(bool_value);
         LOG_TRACE("set sql_debug to %d", bool_value);
       }
     } else if (strcasecmp(var_name, "execution_mode") == 0) {
       ExecutionMode  execution_mode = ExecutionMode::UNKNOWN_MODE;
       result_code = get_execution_mode(var_value, execution_mode);
-      if (rc == RC::SUCCESS && execution_mode != ExecutionMode::UNKNOWN_MODE) {
+      if (result_code == RC::SUCCESS && execution_mode != ExecutionMode::UNKNOWN_MODE) {
         session->set_execution_mode(execution_mode);
       } else {
         result_code = RC::INVALID_ARGUMENT;

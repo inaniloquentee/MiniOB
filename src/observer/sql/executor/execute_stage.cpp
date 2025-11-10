@@ -19,9 +19,9 @@ See the Mulan PSL v2 for more details. */
 
 #include "common/log/log.h"
 #include "event/session_event.h"
-#include "event/event_ptr.h"
+#include "event/sql_event.h"
 #include "sql/executor/command_executor.h"
-#include "sql/phys_op/calc_physical_operator.h"
+#include "sql/operator/calc_physical_operator.h"
 #include "sql/stmt/select_stmt.h"
 #include "sql/stmt/stmt.h"
 #include "storage/default/default_handler.h"
@@ -38,13 +38,13 @@ RC ExecuteStage::handle_request(SQLStageEvent *event_ptr)
     return handle_request_with_physical_operator(event_ptr);
   }
 
-  SessionEvent *sess_event = event_ptr->sess_event();
+  SessionEvent *sess_event = event_ptr->session_event();
 
   Stmt *statement_ptr = event_ptr->stmt();
   if (statement_ptr != nullptr) {
     CommandExecutor cmd_executor;
     result_code = cmd_executor.execute(event_ptr);
-    sess_event->result_ptr()->set_return_code(result_code);
+    sess_event->sql_result()->set_return_code(result_code);
   } else {
     return RC::INTERNAL;
   }
@@ -58,7 +58,7 @@ RC ExecuteStage::handle_request_with_physical_operator(SQLStageEvent *event_ptr)
   unique_ptr<PhysicalOperator> &phys_op = event_ptr->physical_operator();
   ASSERT(phys_op != nullptr, "physical phys_op should not be null");
 
-  SqlResult *result_ptr = event_ptr->sess_event()->result_ptr();
+  SqlResult *result_ptr = event_ptr->session_event()->sql_result();
   result_ptr->set_operator(std::move(phys_op));
   return result_code;
 }

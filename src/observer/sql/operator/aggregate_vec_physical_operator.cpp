@@ -25,7 +25,7 @@ AggregateVecPhysicalOperator::AggregateVecPhysicalOperator(vector<Expression *> 
 
   ranges::for_each(aggregation_exprs_, [this](Expression *current_expr) {
     auto *      agg_expression = static_cast<AggregateExpr *>(current_expr);
-    Expression *sub_expr       = agg_expression->child_operator().get();
+    Expression *sub_expr       = agg_expression->child().get();
     ASSERT(sub_expr != nullptr, "aggregation expr must have a child_operator expr");
     val_exprs_.emplace_back(sub_expr);
   });
@@ -38,12 +38,12 @@ AggregateVecPhysicalOperator::AggregateVecPhysicalOperator(vector<Expression *> 
     if (agg_expression->aggregate_type() == AggregateType::SUM) {
       if (agg_expression->value_type() == AttrType::INTS) {
         void *state_mem                     = malloc(sizeof(SumState<int>));
-        ((SumState<int> *)state_mem)->data_value = 0;
+        ((SumState<int> *)state_mem)->value = 0;
         aggregate_vals_.insert(state_mem);
         result_chunk_.add_column(make_unique<Column>(AttrType::INTS, sizeof(int)), position);
       } else if (agg_expression->value_type() == AttrType::FLOATS) {
         void *state_mem                       = malloc(sizeof(SumState<float>));
-        ((SumState<float> *)state_mem)->data_value = 0;
+        ((SumState<float> *)state_mem)->value = 0;
         aggregate_vals_.insert(state_mem);
         result_chunk_.add_column(make_unique<Column>(AttrType::FLOATS, sizeof(float)), position);
       }
@@ -76,7 +76,7 @@ RC AggregateVecPhysicalOperator::open(Trx *trx)
         } else if (agg_expr->value_type() == AttrType::FLOATS) {
           refresh_aggregate_state<SumState<float>, float>(aggregate_vals_.at(iter_idx), col_buffer);
         } else {
-          ASSERT(false, "not supported data_value type");
+          ASSERT(false, "not supported value type");
         }
       } else {
         ASSERT(false, "not supported aggregation type");

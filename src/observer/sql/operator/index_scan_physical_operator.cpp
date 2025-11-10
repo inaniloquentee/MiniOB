@@ -67,12 +67,13 @@ RC IndexScanPhysicalOperator::next()
 {
   RID rid;
   RC  operation_result = RC::SUCCESS;
+  RC  rc = RC::SUCCESS;
 
   bool filter_result = false;
-  while (RC::SUCCESS == (status_code = index_scanner_->next_entry(&rid))) {
+  while (RC::SUCCESS == (rc = index_scanner_->next_entry(&rid))) {
     operation_result = record_handler_->get_record(rid, current_record_);
     if (OB_FAIL(operation_result)) {
-      LOG_TRACE("failed to get record. rid=%s, status_code=%s", rid.to_string().c_str(), strrc(operation_result));
+      LOG_TRACE("failed to get record. rid=%s, rc=%s", rid.to_string().c_str(), strrc(operation_result));
       return operation_result;
     }
 
@@ -81,7 +82,7 @@ RC IndexScanPhysicalOperator::next()
     tuple_data_.set_record(&current_record_);
     operation_result = filter(tuple_data_, filter_result);
     if (OB_FAIL(operation_result)) {
-      LOG_TRACE("failed to filter record. status_code=%s", strrc(operation_result));
+      LOG_TRACE("failed to filter record. rc=%s", strrc(operation_result));
       return operation_result;
     }
 
@@ -91,7 +92,7 @@ RC IndexScanPhysicalOperator::next()
     }
 
     operation_result = trx_->visit_record(table_, current_record_, mode_);
-    if (status_code == RC::RECORD_INVISIBLE) {
+    if (operation_result == RC::RECORD_INVISIBLE) {
       LOG_TRACE("record invisible");
       continue;
     } else {
@@ -99,7 +100,7 @@ RC IndexScanPhysicalOperator::next()
     }
   }
 
-  return operation_result;
+  return rc;
 }
 
 RC IndexScanPhysicalOperator::close()
@@ -125,8 +126,8 @@ RC IndexScanPhysicalOperator::filter(RowTuple &tuple, bool &result)
   RC    operation_result = RC::SUCCESS;
   Value data_value;
   for (std::unique_ptr<Expression> &expr : predicates_) {
-    operation_result = expr_ptr->get_value(tuple, data_value);
-    if (status_code != RC::SUCCESS) {
+    operation_result = expr->get_value(tuple, data_value);
+    if (operation_result != RC::SUCCESS) {
       return operation_result;
     }
 

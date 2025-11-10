@@ -91,5 +91,3 @@ private:
   ExpressionTuple<std::unique_ptr<Expression>> tuple_data_;
   bool                                         has_output_ = false;
 };
-
-};

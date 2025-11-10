@@ -32,7 +32,7 @@ RC StandardAggregateHashTable::Scanner::next(Chunk &output_chunk)
   while (it_ != end_ && output_chunk.rows() <= output_chunk.capacity()) {
     auto &group_by_values = it_->first;
     auto &aggrs           = it_->second;
-    for (int idx = 0; i < output_chunk.column_num(); i++) {
+    for (int idx = 0; idx < output_chunk.column_num(); idx++) {
       auto col_idx = output_chunk.column_ids(idx);
       if (col_idx >= static_cast<int>(group_by_values.size())) {
         output_chunk.column(idx).append_one((char *)aggrs[col_idx - group_by_values.size()].data());
@@ -63,7 +63,7 @@ bool StandardAggregateHashTable::VectorEqual::operator()(const std::vector<Value
   if (lhs.size() != rhs.size()) {
     return false;
   }
-  for (size_t idx = 0; i < lhs.size(); ++i) {
+  for (size_t idx = 0; idx < lhs.size(); ++idx) {
     if (rhs[idx].compare(lhs[idx]) != 0) {
       return false;
     }

@@ -37,7 +37,7 @@ Table *BinderContext::find_table(const char *table_name) const
 ////////////////////////////////////////////////////////////////////////////////
 static void wildcard_fields(Table *table, vector<unique_ptr<Expression>> &expr_list)
 {
-  const TableMeta &table_metadata = table->table_metadata();
+  const TableMeta &table_metadata = table->table_meta();
   const int        field_count  = table_metadata.field_num();
   for (int iter_var = table_metadata.sys_field_num(); iter_var < field_count; iter_var++) {
     Field      field(table, table_metadata.field(iter_var));
@@ -55,71 +55,71 @@ RC ExpressionBinder::bind_expression(unique_ptr<Expression> &expr, vector<unique
 
   switch (expr->type()) {
     case ExprType::STAR: {
-      return bind_star_expression(expr, bound_expressions);
+      return bind_star_expression(expr, bound_exprs);
     } break;
 
     case ExprType::UNBOUND_FIELD: {
-      return bind_unbound_field_expression(expr, bound_expressions);
+      return bind_unbound_field_expression(expr, bound_exprs);
     } break;
 
     case ExprType::UNBOUND_AGGREGATION: {
-      return bind_aggregate_expression(expr, bound_expressions);
+      return bind_aggregate_expression(expr, bound_exprs);
     } break;
 
     case ExprType::FIELD: {
-      return bind_field_expression(expr, bound_expressions);
+      return bind_field_expression(expr, bound_exprs);
     } break;
 
     case ExprType::VALUE: {
-      return bind_value_expression(expr, bound_expressions);
+      return bind_value_expression(expr, bound_exprs);
     } break;
 
     case ExprType::CAST: {
-      return bind_cast_expression(expr, bound_expressions);
+      return bind_cast_expression(expr, bound_exprs);
     } break;
 
     case ExprType::COMPARISON: {
-      return bind_comparison_expression(expr, bound_expressions);
+      return bind_comparison_expression(expr, bound_exprs);
     } break;
 
     case ExprType::CONJUNCTION: {
-      return bind_conjunction_expression(expr, bound_expressions);
+      return bind_conjunction_expression(expr, bound_exprs);
     } break;
 
     case ExprType::ARITHMETIC: {
-      return bind_arithmetic_expression(expr, bound_expressions);
+      return bind_arithmetic_expression(expr, bound_exprs);
     } break;
 
     case ExprType::AGGREGATION: {
-      return bind_aggregate_expression(expr, bound_expressions);
+      return bind_aggregate_expression(expr, bound_exprs);
     } break;
 
     case ExprType::LIKE: {
-      return bind_like_expression(expr, bound_expressions);
+      return bind_like_expression(expr, bound_exprs);
     } break;
 
     case ExprType::VECTOR_DISTANCE_EXPR: {
-      return bind_vector_distance_expression(expr, bound_expressions);
+      return bind_vector_distance_expression(expr, bound_exprs);
     } break;
 
     case ExprType::IS: {
-      return bind_is_expression(expr, bound_expressions);
+      return bind_is_expression(expr, bound_exprs);
     } break;
 
     case ExprType::SUB_QUERY: {
-      return bind_sub_query_expression(expr, bound_expressions);
+      return bind_sub_query_expression(expr, bound_exprs);
     } break;
 
     case ExprType::SPECIAL_PLACEHOLDER: {
       if (nullptr == expr) {
         return RC::SUCCESS;
       }
-      bound_expressions.emplace_back(std::move(expr));
+      bound_exprs.emplace_back(std::move(expr));
       return RC::SUCCESS;
     } break;
 
     case ExprType::VALUES: {
-      return bind_values_expression(expr, bound_expressions);
+      return bind_values_expression(expr, bound_exprs);
     } break;
 
     default: {
@@ -131,28 +131,28 @@ RC ExpressionBinder::bind_expression(unique_ptr<Expression> &expr, vector<unique
 }
 
 RC ExpressionBinder::bind_values_expression(
-    unique_ptr<Expression> &values_expr, vector<unique_ptr<Expression>> &bound_expressions)
+    unique_ptr<Expression> &values_expr, vector<unique_ptr<Expression>> &bound_exprs)
 {
   if (nullptr == values_expr) {
     return RC::SUCCESS;
   }
 
-  bound_expressions.emplace_back(std::move(values_expr));
+  bound_exprs.emplace_back(std::move(values_expr));
   return RC::SUCCESS;
 }
 
 RC ExpressionBinder::bind_sub_query_expression(
-    unique_ptr<Expression> &sub_query_expr, vector<unique_ptr<Expression>> &bound_expressions)
+    unique_ptr<Expression> &sub_query_expr, vector<unique_ptr<Expression>> &bound_exprs)
 {
   if (nullptr == sub_query_expr) {
     return RC::SUCCESS;
   }
-  bound_expressions.emplace_back(std::move(sub_query_expr));
+  bound_exprs.emplace_back(std::move(sub_query_expr));
   return RC::SUCCESS;
 }
 
 RC ExpressionBinder::bind_star_expression(
-    unique_ptr<Expression> &expr, vector<unique_ptr<Expression>> &bound_expressions)
+    unique_ptr<Expression> &expr, vector<unique_ptr<Expression>> &bound_exprs)
 {
   if (nullptr == expr) {
     return RC::SUCCESS;
@@ -164,7 +164,7 @@ RC ExpressionBinder::bind_star_expression(
 
   const char *table_name = star_expr->table_name();
   if (!is_blank(table_name) && 0 != strcmp(table_name, "*")) {
-    Table *table = context_.find_table(table_name);
+    Table *table = binding_ctx_.find_table(table_name);
     if (nullptr == table) {
       LOG_INFO("no such table in from list: %s", table_name);
       return RC::SCHEMA_TABLE_NOT_EXIST;
@@ -172,19 +172,19 @@ RC ExpressionBinder::bind_star_expression(
 
     tables_to_wildcard.push_back(table);
   } else {
-    const vector<Table *> &all_tables = context_.query_tables();
+    const vector<Table *> &all_tables = binding_ctx_.query_tables();
     tables_to_wildcard.insert(tables_to_wildcard.end(), all_tables.begin(), all_tables.end());
   }
 
   for (Table *table : tables_to_wildcard) {
-    wildcard_fields(table, bound_expressions);
+    wildcard_fields(table, bound_exprs);
   }
 
   return RC::SUCCESS;
 }
 
 RC ExpressionBinder::bind_unbound_field_expression(
-    unique_ptr<Expression> &expr, vector<unique_ptr<Expression>> &bound_expressions)
+    unique_ptr<Expression> &expr, vector<unique_ptr<Expression>> &bound_exprs)
 {
   if (nullptr == expr) {
     return RC::SUCCESS;
@@ -202,17 +202,17 @@ RC ExpressionBinder::bind_unbound_field_expression(
 
   Table *table = nullptr;
   if (is_blank(table_name)) {
-    // if (context_.query_tables().size() != 1) {
+    // if (binding_ctx_.query_tables().size() != 1) {
     //   LOG_INFO("cannot determine table for field: %s", field_name);
     //   return RC::SCHEMA_TABLE_NOT_EXIST;
     // }
 
-    // table = context_.query_tables()[0];
+    // table = binding_ctx_.query_tables()[0];
 
     // 由于子查询 **可能** 会引进外部的表，这里我们只能通过字段名来确定表。
     bool found = false;
-    for (Table *table_ : context_.query_tables()) {
-      if (table_->table_metadata().field(field_name) != nullptr) {
+    for (Table *table_ : binding_ctx_.query_tables()) {
+      if (table_->table_meta().field(field_name) != nullptr) {
         if (found) {
           LOG_INFO("ambiguous field name: %s, cannot determine table for this field.", field_name);
           return RC::INVALID_ARGUMENT;
@@ -228,7 +228,7 @@ RC ExpressionBinder::bind_unbound_field_expression(
     }
 
   } else {
-    table = context_.find_table(table_name);
+    table = binding_ctx_.find_table(table_name);
     if (nullptr == table) {
       LOG_INFO("no such table in from list: %s", table_name);
       return RC::SCHEMA_TABLE_NOT_EXIST;
@@ -236,9 +236,9 @@ RC ExpressionBinder::bind_unbound_field_expression(
   }
 
   if (0 == strcmp(field_name, "*")) {
-    wildcard_fields(table, bound_expressions);
+    wildcard_fields(table, bound_exprs);
   } else {
-    const FieldMeta *field_metadata = table->table_metadata().field(field_name);
+    const FieldMeta *field_metadata = table->table_meta().field(field_name);
     if (nullptr == field_metadata) {
       LOG_INFO("no such field in table: %s.%s", table_name, field_name);
       return RC::SCHEMA_FIELD_MISSING;
@@ -249,32 +249,32 @@ RC ExpressionBinder::bind_unbound_field_expression(
     field_expr->set_alias(alias);
     field_expr->set_name(field_name);
     field_expr->set_table_alias(unbound_field_expr->table_alias());
-    bound_expressions.emplace_back(field_expr);
+    bound_exprs.emplace_back(field_expr);
   }
 
   return RC::SUCCESS;
 }
 
 RC ExpressionBinder::bind_field_expression(
-    unique_ptr<Expression> &field_expr, vector<unique_ptr<Expression>> &bound_expressions)
+    unique_ptr<Expression> &field_expr, vector<unique_ptr<Expression>> &bound_exprs)
 {
-  bound_expressions.emplace_back(std::move(field_expr));
+  bound_exprs.emplace_back(std::move(field_expr));
   return RC::SUCCESS;
 }
 
 RC ExpressionBinder::bind_value_expression(
-    unique_ptr<Expression> &expr, vector<unique_ptr<Expression>> &bound_expressions)
+    unique_ptr<Expression> &expr, vector<unique_ptr<Expression>> &bound_exprs)
 {
   ValueExpr *value_expr = static_cast<ValueExpr *>(expr.get());
   if (value_expr->value_type() == AttrType::UNDEFINED) {
     return RC::INVALID_ARGUMENT;
   }
-  bound_expressions.emplace_back(std::move(expr));
+  bound_exprs.emplace_back(std::move(expr));
   return RC::SUCCESS;
 }
 
 RC ExpressionBinder::bind_cast_expression(
-    unique_ptr<Expression> &expr, vector<unique_ptr<Expression>> &bound_expressions)
+    unique_ptr<Expression> &expr, vector<unique_ptr<Expression>> &bound_exprs)
 {
   if (nullptr == expr) {
     return RC::SUCCESS;
@@ -282,31 +282,31 @@ RC ExpressionBinder::bind_cast_expression(
 
   auto cast_expr = static_cast<CastExpr *>(expr.get());
 
-  vector<unique_ptr<Expression>> child_bound_expressions;
+  vector<unique_ptr<Expression>> child_bound_exprs;
   unique_ptr<Expression>        &child_expr = cast_expr->child();
 
-  RC parse_result = bind_expression(child_expr, child_bound_expressions);
+  RC parse_result = bind_expression(child_expr, child_bound_exprs);
   if (parse_result != RC::SUCCESS) {
     return parse_result;
   }
 
-  if (child_bound_expressions.size() != 1) {
-    LOG_WARN("invalid children number of cast expression: %d", child_bound_expressions.size());
+  if (child_bound_exprs.size() != 1) {
+    LOG_WARN("invalid children number of cast expression: %d", child_bound_exprs.size());
     return RC::INVALID_ARGUMENT;
   }
 
-  unique_ptr<Expression> &child = child_bound_expressions[0];
+  unique_ptr<Expression> &child = child_bound_exprs[0];
   if (child.get() == child_expr.get()) {
     return RC::SUCCESS;
   }
 
   child_expr.reset(child.release());
-  bound_expressions.emplace_back(std::move(expr));
+  bound_exprs.emplace_back(std::move(expr));
   return RC::SUCCESS;
 }
 
 RC ExpressionBinder::bind_comparison_expression(
-    unique_ptr<Expression> &expr, vector<unique_ptr<Expression>> &bound_expressions)
+    unique_ptr<Expression> &expr, vector<unique_ptr<Expression>> &bound_exprs)
 {
   if (nullptr == expr) {
     return RC::SUCCESS;
@@ -314,47 +314,47 @@ RC ExpressionBinder::bind_comparison_expression(
 
   auto comparison_expr = static_cast<ComparisonExpr *>(expr.get());
 
-  vector<unique_ptr<Expression>> child_bound_expressions;
+  vector<unique_ptr<Expression>> child_bound_exprs;
   unique_ptr<Expression>        &left_expr  = comparison_expr->left();
   unique_ptr<Expression>        &right_expr = comparison_expr->right();
 
-  RC parse_result = bind_expression(left_expr, child_bound_expressions);
+  RC parse_result = bind_expression(left_expr, child_bound_exprs);
   if (parse_result != RC::SUCCESS) {
     return parse_result;
   }
 
-  if (child_bound_expressions.size() != 1) {
-    LOG_WARN("invalid left children number of comparison expression: %d", child_bound_expressions.size());
+  if (child_bound_exprs.size() != 1) {
+    LOG_WARN("invalid left children number of comparison expression: %d", child_bound_exprs.size());
     return RC::INVALID_ARGUMENT;
   }
 
-  unique_ptr<Expression> &left = child_bound_expressions[0];
+  unique_ptr<Expression> &left = child_bound_exprs[0];
   if (left.get() != left_expr.get()) {
     left_expr.reset(left.release());
   }
 
-  child_bound_expressions.clear();
-  parse_result = bind_expression(right_expr, child_bound_expressions);
+  child_bound_exprs.clear();
+  parse_result = bind_expression(right_expr, child_bound_exprs);
   if (parse_result != RC::SUCCESS) {
     return parse_result;
   }
 
-  if (child_bound_expressions.size() != 1) {
-    LOG_WARN("invalid right children number of comparison expression: %d", child_bound_expressions.size());
+  if (child_bound_exprs.size() != 1) {
+    LOG_WARN("invalid right children number of comparison expression: %d", child_bound_exprs.size());
     return RC::INVALID_ARGUMENT;
   }
 
-  unique_ptr<Expression> &right = child_bound_expressions[0];
+  unique_ptr<Expression> &right = child_bound_exprs[0];
   if (right.get() != right_expr.get()) {
     right_expr.reset(right.release());
   }
 
-  bound_expressions.emplace_back(std::move(expr));
+  bound_exprs.emplace_back(std::move(expr));
   return RC::SUCCESS;
 }
 
 RC ExpressionBinder::bind_conjunction_expression(
-    unique_ptr<Expression> &expr, vector<unique_ptr<Expression>> &bound_expressions)
+    unique_ptr<Expression> &expr, vector<unique_ptr<Expression>> &bound_exprs)
 {
   if (nullptr == expr) {
     return RC::SUCCESS;
@@ -362,35 +362,35 @@ RC ExpressionBinder::bind_conjunction_expression(
 
   auto conjunction_expr = static_cast<ConjunctionExpr *>(expr.get());
 
-  vector<unique_ptr<Expression>>  child_bound_expressions;
+  vector<unique_ptr<Expression>>  child_bound_exprs;
   vector<unique_ptr<Expression>> &children = conjunction_expr->children();
 
   for (unique_ptr<Expression> &child_expr : children) {
-    child_bound_expressions.clear();
+    child_bound_exprs.clear();
 
-    RC parse_result = bind_expression(child_expr, child_bound_expressions);
+    RC parse_result = bind_expression(child_expr, child_bound_exprs);
     if (parse_result != RC::SUCCESS) {
       return parse_result;
     }
 
-    if (child_bound_expressions.size() != 1) {
-      LOG_WARN("invalid children number of conjunction expression: %d", child_bound_expressions.size());
+    if (child_bound_exprs.size() != 1) {
+      LOG_WARN("invalid children number of conjunction expression: %d", child_bound_exprs.size());
       return RC::INVALID_ARGUMENT;
     }
 
-    unique_ptr<Expression> &child = child_bound_expressions[0];
+    unique_ptr<Expression> &child = child_bound_exprs[0];
     if (child.get() != child_expr.get()) {
       child_expr.reset(child.release());
     }
   }
 
-  bound_expressions.emplace_back(std::move(expr));
+  bound_exprs.emplace_back(std::move(expr));
 
   return RC::SUCCESS;
 }
 
 RC ExpressionBinder::bind_arithmetic_expression(
-    unique_ptr<Expression> &expr, vector<unique_ptr<Expression>> &bound_expressions)
+    unique_ptr<Expression> &expr, vector<unique_ptr<Expression>> &bound_exprs)
 {
   if (nullptr == expr) {
     return RC::SUCCESS;
@@ -398,7 +398,7 @@ RC ExpressionBinder::bind_arithmetic_expression(
 
   auto arithmetic_expr = static_cast<ArithmeticExpr *>(expr.get());
 
-  vector<unique_ptr<Expression>> child_bound_expressions;
+  vector<unique_ptr<Expression>> child_bound_exprs;
   unique_ptr<Expression>        &left_expr  = arithmetic_expr->left();
   unique_ptr<Expression>        &right_expr = arithmetic_expr->right();
 
@@ -406,39 +406,39 @@ RC ExpressionBinder::bind_arithmetic_expression(
 
   // 负号表达式没有 left_expr
   if (arithmetic_expr->arithmetic_type() != ArithmeticExpr::Type::NEGATIVE) {
-    parse_result = bind_expression(left_expr, child_bound_expressions);
+    parse_result = bind_expression(left_expr, child_bound_exprs);
     if (OB_FAIL(parse_result)) {
       return parse_result;
     }
 
-    if (child_bound_expressions.size() != 1) {
-      LOG_WARN("invalid left children number of comparison expression: %d", child_bound_expressions.size());
+    if (child_bound_exprs.size() != 1) {
+      LOG_WARN("invalid left children number of comparison expression: %d", child_bound_exprs.size());
       return RC::INVALID_ARGUMENT;
     }
 
-    unique_ptr<Expression> &left = child_bound_expressions[0];
+    unique_ptr<Expression> &left = child_bound_exprs[0];
     if (left.get() != left_expr.get()) {
       left_expr.reset(left.release());
     }
   }
 
-  child_bound_expressions.clear();
-  parse_result = bind_expression(right_expr, child_bound_expressions);
+  child_bound_exprs.clear();
+  parse_result = bind_expression(right_expr, child_bound_exprs);
   if (OB_FAIL(parse_result)) {
     return parse_result;
   }
 
-  if (child_bound_expressions.size() != 1) {
-    LOG_WARN("invalid right children number of comparison expression: %d", child_bound_expressions.size());
+  if (child_bound_exprs.size() != 1) {
+    LOG_WARN("invalid right children number of comparison expression: %d", child_bound_exprs.size());
     return RC::INVALID_ARGUMENT;
   }
 
-  unique_ptr<Expression> &right = child_bound_expressions[0];
+  unique_ptr<Expression> &right = child_bound_exprs[0];
   if (right.get() != right_expr.get()) {
     right_expr.reset(right.release());
   }
 
-  bound_expressions.emplace_back(std::move(expr));
+  bound_exprs.emplace_back(std::move(expr));
   return RC::SUCCESS;
 }
 
@@ -489,7 +489,7 @@ RC check_aggregate_expression(AggregateExpr &expression)
 
 // 绑定聚合表达式
 RC ExpressionBinder::bind_aggregate_expression(
-    unique_ptr<Expression> &expr, vector<unique_ptr<Expression>> &bound_expressions)
+    unique_ptr<Expression> &expr, vector<unique_ptr<Expression>> &bound_exprs)
 {
   if (nullptr == expr) {
     return RC::SUCCESS;
@@ -501,7 +501,7 @@ RC ExpressionBinder::bind_aggregate_expression(
   AggregateType aggregate_type         = unbound_aggregate_expr->aggregate_type();
 
   unique_ptr<Expression>        &child_expr = unbound_aggregate_expr->child();
-  vector<unique_ptr<Expression>> child_bound_expressions;
+  vector<unique_ptr<Expression>> child_bound_exprs;
 
   // 下面都是对子表达式的特殊处理
   // 如果聚合表达式的子表达式是 * 且聚合类型是 COUNT, 则将子表达式替换为常量 1
@@ -509,18 +509,18 @@ RC ExpressionBinder::bind_aggregate_expression(
     ValueExpr *value_expr = new ValueExpr(Value(1));
     child_expr.reset(value_expr);
   } else {
-    parse_result = bind_expression(child_expr, child_bound_expressions);
+    parse_result = bind_expression(child_expr, child_bound_exprs);
     if (OB_FAIL(parse_result)) {
       return parse_result;
     }
 
-    if (child_bound_expressions.size() != 1) {
-      LOG_WARN("invalid children number of aggregate expression: %d", child_bound_expressions.size());
+    if (child_bound_exprs.size() != 1) {
+      LOG_WARN("invalid children number of aggregate expression: %d", child_bound_exprs.size());
       return RC::INVALID_ARGUMENT;
     }
 
-    if (child_bound_expressions[0].get() != child_expr.get()) {
-      child_expr.reset(child_bound_expressions[0].release());
+    if (child_bound_exprs[0].get() != child_expr.get()) {
+      child_expr.reset(child_bound_exprs[0].release());
     }
   }
 
@@ -533,13 +533,13 @@ RC ExpressionBinder::bind_aggregate_expression(
     return parse_result;
   }
 
-  bound_expressions.emplace_back(std::move(aggregate_expr));
+  bound_exprs.emplace_back(std::move(aggregate_expr));
   return RC::SUCCESS;
 }
 
 /// 与 bind_comparison_expression 相似,只需绑定两个子表达式即可
 RC ExpressionBinder::bind_like_expression(
-    std::unique_ptr<Expression> &expr, std::vector<std::unique_ptr<Expression>> &bound_expressions)
+    std::unique_ptr<Expression> &expr, std::vector<std::unique_ptr<Expression>> &bound_exprs)
 {
   if (nullptr == expr) {
     return RC::SUCCESS;
@@ -547,47 +547,47 @@ RC ExpressionBinder::bind_like_expression(
 
   auto like_expr = static_cast<LikeExpr *>(expr.get());
 
-  vector<unique_ptr<Expression>> child_bound_expressions;
+  vector<unique_ptr<Expression>> child_bound_exprs;
   unique_ptr<Expression>        &sExpr = like_expr->sExpr();
   unique_ptr<Expression>        &pExpr = like_expr->pExpr();
 
-  RC parse_result = bind_expression(sExpr, child_bound_expressions);
+  RC parse_result = bind_expression(sExpr, child_bound_exprs);
   if (OB_FAIL(parse_result)) {
     return parse_result;
   }
 
-  if (child_bound_expressions.size() != 1) {
-    LOG_WARN("invalid left children number of comparison expression: %d", child_bound_expressions.size());
+  if (child_bound_exprs.size() != 1) {
+    LOG_WARN("invalid left children number of comparison expression: %d", child_bound_exprs.size());
     return RC::INVALID_ARGUMENT;
   }
 
-  unique_ptr<Expression> &sBoundedExpr = child_bound_expressions[0];
+  unique_ptr<Expression> &sBoundedExpr = child_bound_exprs[0];
   if (sBoundedExpr.get() != sExpr.get()) {
     sExpr.reset(sBoundedExpr.release());
   }
 
-  child_bound_expressions.clear();
-  parse_result = bind_expression(pExpr, child_bound_expressions);
+  child_bound_exprs.clear();
+  parse_result = bind_expression(pExpr, child_bound_exprs);
   if (OB_FAIL(parse_result)) {
     return parse_result;
   }
 
-  if (child_bound_expressions.size() != 1) {
-    LOG_WARN("invalid right children number of comparison expression: %d", child_bound_expressions.size());
+  if (child_bound_exprs.size() != 1) {
+    LOG_WARN("invalid right children number of comparison expression: %d", child_bound_exprs.size());
     return RC::INVALID_ARGUMENT;
   }
 
-  unique_ptr<Expression> &pBoundedExpr = child_bound_expressions[0];
+  unique_ptr<Expression> &pBoundedExpr = child_bound_exprs[0];
   if (pBoundedExpr.get() != pExpr.get()) {
     pExpr.reset(pBoundedExpr.release());
   }
 
-  bound_expressions.emplace_back(std::move(expr));
+  bound_exprs.emplace_back(std::move(expr));
   return RC::SUCCESS;
 }
 
 RC ExpressionBinder::bind_vector_distance_expression(
-    std::unique_ptr<Expression> &expr, std::vector<std::unique_ptr<Expression>> &bound_expressions)
+    std::unique_ptr<Expression> &expr, std::vector<std::unique_ptr<Expression>> &bound_exprs)
 {
   if (nullptr == expr) {
     return RC::SUCCESS;
@@ -595,47 +595,47 @@ RC ExpressionBinder::bind_vector_distance_expression(
 
   auto vde = static_cast<VectorDistanceExpr *>(expr.get());
 
-  vector<unique_ptr<Expression>> child_bound_expressions;
+  vector<unique_ptr<Expression>> child_bound_exprs;
   unique_ptr<Expression>        &left  = vde->left();
   unique_ptr<Expression>        &right = vde->right();
 
-  RC parse_result = bind_expression(left, child_bound_expressions);
+  RC parse_result = bind_expression(left, child_bound_exprs);
   if (OB_FAIL(parse_result)) {
     return parse_result;
   }
 
-  if (child_bound_expressions.size() != 1) {
-    LOG_WARN("invalid left children number of comparison expression: %d", child_bound_expressions.size());
+  if (child_bound_exprs.size() != 1) {
+    LOG_WARN("invalid left children number of comparison expression: %d", child_bound_exprs.size());
     return RC::INVALID_ARGUMENT;
   }
 
-  unique_ptr<Expression> &leftBoundedExpr = child_bound_expressions[0];
+  unique_ptr<Expression> &leftBoundedExpr = child_bound_exprs[0];
   if (leftBoundedExpr.get() != left.get()) {
     left.reset(leftBoundedExpr.release());
   }
 
-  child_bound_expressions.clear();
-  parse_result = bind_expression(right, child_bound_expressions);
+  child_bound_exprs.clear();
+  parse_result = bind_expression(right, child_bound_exprs);
   if (OB_FAIL(parse_result)) {
     return parse_result;
   }
 
-  if (child_bound_expressions.size() != 1) {
-    LOG_WARN("invalid right children number of comparison expression: %d", child_bound_expressions.size());
+  if (child_bound_exprs.size() != 1) {
+    LOG_WARN("invalid right children number of comparison expression: %d", child_bound_exprs.size());
     return RC::INVALID_ARGUMENT;
   }
 
-  unique_ptr<Expression> &rightBoundedExpr = child_bound_expressions[0];
+  unique_ptr<Expression> &rightBoundedExpr = child_bound_exprs[0];
   if (rightBoundedExpr.get() != right.get()) {
     right.reset(rightBoundedExpr.release());
   }
 
-  bound_expressions.emplace_back(std::move(expr));
+  bound_exprs.emplace_back(std::move(expr));
   return RC::SUCCESS;
 }
 
 RC ExpressionBinder::bind_is_expression(
-    std::unique_ptr<Expression> &expr, std::vector<std::unique_ptr<Expression>> &bound_expressions)
+    std::unique_ptr<Expression> &expr, std::vector<std::unique_ptr<Expression>> &bound_exprs)
 {
   if (nullptr == expr) {
     return RC::SUCCESS;
@@ -643,7 +643,7 @@ RC ExpressionBinder::bind_is_expression(
 
   auto is_expr = static_cast<IsExpr *>(expr.get());
 
-  vector<unique_ptr<Expression>> child_bound_expressions;
+  vector<unique_ptr<Expression>> child_bound_exprs;
   unique_ptr<Expression>        &left  = is_expr->left();
   unique_ptr<Expression>        &right = is_expr->right();
 
@@ -655,37 +655,37 @@ RC ExpressionBinder::bind_is_expression(
 
   RC parse_result = RC::SUCCESS;
 
-  parse_result = bind_expression(left, child_bound_expressions);
+  parse_result = bind_expression(left, child_bound_exprs);
   if (OB_FAIL(parse_result)) {
     return parse_result;
   }
 
-  if (child_bound_expressions.size() != 1) {
-    LOG_WARN("invalid left children number of comparison expression: %d", child_bound_expressions.size());
+  if (child_bound_exprs.size() != 1) {
+    LOG_WARN("invalid left children number of comparison expression: %d", child_bound_exprs.size());
     return RC::INVALID_ARGUMENT;
   }
 
-  unique_ptr<Expression> &leftBoundedExpr = child_bound_expressions[0];
+  unique_ptr<Expression> &leftBoundedExpr = child_bound_exprs[0];
   if (leftBoundedExpr.get() != left.get()) {
     left.reset(leftBoundedExpr.release());
   }
 
-  child_bound_expressions.clear();
-  parse_result = bind_expression(right, child_bound_expressions);
+  child_bound_exprs.clear();
+  parse_result = bind_expression(right, child_bound_exprs);
   if (OB_FAIL(parse_result)) {
     return parse_result;
   }
 
-  if (child_bound_expressions.size() != 1) {
-    LOG_WARN("invalid right children number of comparison expression: %d", child_bound_expressions.size());
+  if (child_bound_exprs.size() != 1) {
+    LOG_WARN("invalid right children number of comparison expression: %d", child_bound_exprs.size());
     return RC::INVALID_ARGUMENT;
   }
 
-  unique_ptr<Expression> &rightBoundedExpr = child_bound_expressions[0];
+  unique_ptr<Expression> &rightBoundedExpr = child_bound_exprs[0];
   if (rightBoundedExpr.get() != right.get()) {
     right.reset(rightBoundedExpr.release());
   }
 
-  bound_expressions.emplace_back(std::move(expr));
+  bound_exprs.emplace_back(std::move(expr));
   return RC::SUCCESS;
 }

@@ -36,9 +36,9 @@ RC ScalarGroupByPhysicalOperator::open(Trx *trx)
   }
   
   RC                status_code    = child_operator.open(trx);
-  if (OB_FAIL(operation_result)) {
-    LOG_INFO("failed to open child_operator operator. status_code=%s", strrc(operation_result));
-    return operation_result;
+  if (OB_FAIL(status_code)) {
+    LOG_INFO("failed to open child_operator operator. status_code=%s", strrc(status_code));
+    return status_code;
   }
 
   ExpressionTuple<Expression *> group_value_expression_tuple(value_expressions_);
@@ -48,9 +48,9 @@ RC ScalarGroupByPhysicalOperator::open(Trx *trx)
   create_aggregator_list(aggregator_list);
 
   ValueListTuple child_tuple_to_value;
-  if (OB_FAIL(operation_result)) {
-    LOG_WARN("failed to make tuple to data_value list. status_code=%s", strrc(operation_result));
-    return operation_result;
+  if (OB_FAIL(status_code)) {
+    LOG_WARN("failed to make tuple to data_value list. status_code=%s", strrc(status_code));
+    return status_code;
   }
 
   CompositeTuple composite_tuple;
@@ -60,35 +60,35 @@ RC ScalarGroupByPhysicalOperator::open(Trx *trx)
   while (OB_SUCC(status_code = child_operator.next())) {
     Tuple *child_tuple_ptr = child_operator.current_tuple();
     if (nullptr == child_tuple_ptr) {
-      LOG_WARN("failed to get tuple from child_operator operator. status_code=%s", strrc(operation_result));
+      LOG_WARN("failed to get tuple from child_operator operator. status_code=%s", strrc(status_code));
       return RC::INTERNAL;
     }
 
     // 计算需要做聚合的值
     group_value_expression_tuple.set_tuple(child_tuple_ptr);
-    operation_result = aggregate(get<0>(*group_value_), group_value_expression_tuple);
-    if (OB_FAIL(operation_result)) {
-      LOG_WARN("failed to aggregate values. status_code=%s", strrc(operation_result));
-      return operation_result;
+    status_code = aggregate(get<0>(*group_value_), group_value_expression_tuple);
+    if (OB_FAIL(status_code)) {
+      LOG_WARN("failed to aggregate values. status_code=%s", strrc(status_code));
+      return status_code;
     }
   }
 
   if (RC::RECORD_EOF == status_code) {
-    operation_result = RC::SUCCESS;
+    status_code = RC::SUCCESS;
   }
 
-  if (OB_FAIL(operation_result)) {
-    LOG_WARN("failed to get next tuple. status_code=%s", strrc(operation_result));
-    return operation_result;
+  if (OB_FAIL(status_code)) {
+    LOG_WARN("failed to get next tuple. status_code=%s", strrc(status_code));
+    return status_code;
   }
 
   // 得到最终聚合后的值
   if (group_value_) {
-    operation_result = evaluate(*group_value_);
+    status_code = evaluate(*group_value_);
   }
 
   emitted_ = false;
-  return operation_result;
+  return status_code;
 }
 
 RC ScalarGroupByPhysicalOperator::next()

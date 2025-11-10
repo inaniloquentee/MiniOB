@@ -17,7 +17,7 @@ See the Mulan PSL v2 for more details. */
 #include <memory>
 #include <vector>
 
-#include "sql/expr/expr.h"
+#include "sql/expr/expression.h"
 #include "sql/operator/logical_operator.h"
 
 /**

@@ -39,19 +39,19 @@ RC SqlResult::close()
     return RC::INVALID_ARGUMENT;
   }
   RC result_code = operator_->close();
-  if (rc != RC::SUCCESS) {
-    LOG_WARN("failed to close phys_op. rc=%s", strrc(rc));
+  if (result_code != RC::SUCCESS) {
+    LOG_WARN("failed to close phys_op. rc=%s", strrc(result_code));
   }
 
   operator_.reset();
 
   if (session_ && !session_->is_trx_multi_operation_mode()) {
-    if (rc == RC::SUCCESS) {
+    if (result_code == RC::SUCCESS) {
       result_code = session_->current_trx()->commit();
     } else {
       RC result_code2 = session_->current_trx()->rollback();
-      if (rc2 != RC::SUCCESS) {
-        LOG_PANIC("rollback failed. rc=%s", strrc(rc2));
+      if (result_code2 != RC::SUCCESS) {
+        LOG_PANIC("rollback failed. rc=%s", strrc(result_code2));
       }
     }
   }
@@ -61,7 +61,7 @@ RC SqlResult::close()
 RC SqlResult::next_tuple(Tuple *&tuple)
 {
   RC result_code = operator_->next();
-  if (rc != RC::SUCCESS) {
+  if (result_code != RC::SUCCESS) {
     return result_code;
   }
 

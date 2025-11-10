@@ -21,9 +21,9 @@ See the Mulan PSL v2 for more details. */
 
 Rewriter::Rewriter()
 {
-  rewrite_rules_.emplace_back(new ExpressionRewriter);
-  rewrite_rules_.emplace_back(new PredicateRewriteRule);
-  rewrite_rules_.emplace_back(new PredicatePushdownRewriter);
+  transformation_rules_.emplace_back(new ExpressionRewriter);
+  transformation_rules_.emplace_back(new PredicateRewriteRule);
+  transformation_rules_.emplace_back(new PredicatePushdownRewriter);
 }
 
 RC Rewriter::rewrite(std::unique_ptr<LogicalOperator> &operator_node, bool &change_made)
@@ -31,7 +31,7 @@ RC Rewriter::rewrite(std::unique_ptr<LogicalOperator> &operator_node, bool &chan
   RC result_status = RC::SUCCESS;
 
   change_made = false;
-  for (std::unique_ptr<RewriteRule> &rule : rewrite_rules_) {
+  for (std::unique_ptr<RewriteRule> &rule : transformation_rules_) {
     bool sub_change_made = false;
 
     result_status = rule->rewrite(operator_node, sub_change_made);

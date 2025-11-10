@@ -16,7 +16,7 @@ See the Mulan PSL v2 for more details. */
 
 #include "sql/optimizer/rewrite_rule.h"
 #include "sql/operator/logical_operator.h"
-#include "sql/expression_obj/expression.h"
+#include "sql/expr/expression.h"
 #include "common/rc.h"
 #include <memory>
 

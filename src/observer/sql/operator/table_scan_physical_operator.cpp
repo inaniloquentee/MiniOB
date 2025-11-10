@@ -51,7 +51,11 @@ RC TableScanPhysicalOperator::next()
       tuple_data_.table_name_list_.clear();
       
       for (int cell_idx = 0; cell_idx < temp_value_list.cell_num(); cell_idx++) {
-        const auto &cell = temp_value_list.cells()[cell_idx];
+        Value cell;
+        RC rc = temp_value_list.cell_at(cell_idx, cell);
+        if (rc != RC::SUCCESS) {
+          return rc;
+        }
         LOG_DEBUG("value_list_tuple cell slot %d page %d tablename %s", 
                   cell.slot_num(), cell.page_num(), cell.table_name().c_str());
         tuple_data_.rid_list_.emplace_back(cell.page_num(), cell.slot_num());
@@ -60,7 +64,8 @@ RC TableScanPhysicalOperator::next()
       
       tuple_data_.set_rid(RID(source_tuple->raw_rid()));
       tuple_data_.set_table_name(source_tuple->raw_table_name());
-      table_->make_record(temp_value_list.cell_num(), temp_value_list.cells().data(), current_record_);
+      const auto cells = temp_value_list.cells();
+      table_->make_record(temp_value_list.cell_num(), cells.data(), current_record_);
       tuple_data_.set_record(&current_record_);
 
       LOG_DEBUG("view record raw rid %s, raw table %s", 

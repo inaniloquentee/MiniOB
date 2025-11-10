@@ -17,21 +17,21 @@ See the Mulan PSL v2 for more details. */
 
 RC SumAggregator::accumulate(const Value &val)
 {
-  if (value.is_null()) {
+  if (val.is_null()) {
     return RC::SUCCESS;
   }
 
   if (value_.attr_type() == AttrType::UNDEFINED) {
-    value_ = value;
+    value_ = val;
     return RC::SUCCESS;
   }
 
-  ASSERT(value.attr_type() == value_.attr_type(), "type mismatch. value type: %s, value_.type: %s", 
-        attr_type_to_string(value.attr_type()), attr_type_to_string(value_.attr_type()));
+  ASSERT(val.attr_type() == value_.attr_type(), "type mismatch. value type: %s, value_.type: %s", 
+        attr_type_to_string(val.attr_type()), attr_type_to_string(value_.attr_type()));
 
-  RC result_code = Value::add(value, value_, value_);
-  if (rc != RC::SUCCESS) {
-    LOG_WARN("failed to add value. rc=%s", strrc(rc));
+  RC result_code = Value::add(val, value_, value_);
+  if (result_code != RC::SUCCESS) {
+    LOG_WARN("failed to add value. rc=%s", strrc(result_code));
     return result_code;
   }
   return RC::SUCCESS;
@@ -49,23 +49,23 @@ RC SumAggregator::evaluate(Value& result)
 
 RC AvgAggregator::accumulate(const Value &val)
 {
-  if (value.is_null()) {
+  if (val.is_null()) {
     return RC::SUCCESS;
   }
 
   if (value_.attr_type() == AttrType::UNDEFINED) {
-    value_ = value;
+    value_ = val;
     count_ = 1;
     return RC::SUCCESS;
   }
 
-  ASSERT(value.attr_type() == value_.attr_type(), "type mismatch. value type: %s, value_.type: %s", 
-        attr_type_to_string(value.attr_type()), attr_type_to_string(value_.attr_type()));
+  ASSERT(val.attr_type() == value_.attr_type(), "type mismatch. value type: %s, value_.type: %s", 
+        attr_type_to_string(val.attr_type()), attr_type_to_string(value_.attr_type()));
 
   Value sum_value;
-  RC    rc = Value::add(value, value_, sum_value);
-  if (rc != RC::SUCCESS) {
-    LOG_WARN("failed to add value. rc=%s", strrc(rc));
+  RC    result_code = Value::add(val, value_, sum_value);
+  if (result_code != RC::SUCCESS) {
+    LOG_WARN("failed to add value. rc=%s", strrc(result_code));
     return result_code;
   }
   value_ = sum_value;
@@ -88,7 +88,7 @@ RC AvgAggregator::evaluate(Value &result)
 
 RC CountAggregator::accumulate(const Value &val)
 {
-  if (value.is_null()) {
+  if (val.is_null()) {
     return RC::SUCCESS;
   }
   count_++;
@@ -103,19 +103,19 @@ RC CountAggregator::evaluate(Value &result)
 
 RC MaxAggregator::accumulate(const Value &val)
 {
-  if (value.is_null()) {
+  if (val.is_null()) {
     return RC::SUCCESS;
   }
 
   if (value_.attr_type() == AttrType::UNDEFINED) {
-    value_ = value;
+    value_ = val;
     return RC::SUCCESS;
   }
 
   Value result;
-  RC    rc = Value::max(value, value_, result);
-  if (rc != RC::SUCCESS) {
-    LOG_WARN("failed to max value. rc=%s", strrc(rc));
+  RC    result_code = Value::max(val, value_, result);
+  if (result_code != RC::SUCCESS) {
+    LOG_WARN("failed to max value. rc=%s", strrc(result_code));
     return result_code;
   }
   value_ = result;
@@ -134,19 +134,19 @@ RC MaxAggregator::evaluate(Value &result)
 
 RC MinAggregator::accumulate(const Value &val)
 {
-  if (value.is_null()) {
+  if (val.is_null()) {
     return RC::SUCCESS;
   }
 
   if (value_.attr_type() == AttrType::UNDEFINED) {
-    value_ = value;
+    value_ = val;
     return RC::SUCCESS;
   }
 
   Value result;
-  RC    rc = Value::min(value, value_, result);
-  if (rc != RC::SUCCESS) {
-    LOG_WARN("failed to min value. rc=%s", strrc(rc));
+  RC    result_code = Value::min(val, value_, result);
+  if (result_code != RC::SUCCESS) {
+    LOG_WARN("failed to min value. rc=%s", strrc(result_code));
     return result_code;
   }
   value_ = result;

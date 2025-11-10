@@ -15,7 +15,7 @@ See the Mulan PSL v2 for more details. */
 #include "sql/executor/load_data_executor.h"
 #include "common/lang/string.h"
 #include "event/session_event.h"
-#include "event/event_ptr.h"
+#include "event/sql_event.h"
 #include "sql/executor/sql_result.h"
 #include "sql/stmt/load_data_stmt.h"
 
@@ -24,12 +24,12 @@ using namespace common;
 RC LoadDataExecutor::execute(SQLStageEvent *event_ptr)
 {
   RC            rc         = RC::SUCCESS;
-  SqlResult    *sql_result = event_ptr->sess_event()->result_ptr();
+  SqlResult    *sql_result = event_ptr->session_event()->sql_result();
   LoadDataStmt *stmt       = static_cast<LoadDataStmt *>(event_ptr->stmt());
-  Table        *table      = stmt->target_tbl();
+  Table        *table      = stmt->table();
   const char   *data_file  = stmt->filename();
-  load_data(target_tbl, data_file, sql_result);
-  return result_code;
+  load_data(table, data_file, sql_result);
+  return rc;
 }
 
 /**
@@ -54,22 +54,22 @@ RC insert_record_from_file(
   RC result_code = RC::SUCCESS;
 
   std::stringstream deserialize_stream;
-  for (int i = 0; i < field_num && RC::SUCCESS == rc; i++) {
+  for (int i = 0; i < field_num && RC::SUCCESS == result_code; i++) {
     const FieldMeta *col = target_tbl->table_meta().field(i + sys_field_num);
 
     std::string &file_value = file_values[i];
-    if (field->type() != AttrType::CHARS) {
+    if (col->type() != AttrType::CHARS) {
       common::strip(file_value);
     }
-    result_code = DataType::type_instance(field->type())->set_value_from_str(record_values[i], file_value);
+    result_code = DataType::type_instance(col->type())->set_value_from_str(record_values[i], file_value);
   }
 
-  if (RC::SUCCESS == rc) {
+  if (RC::SUCCESS == result_code) {
     Record record;
     result_code = target_tbl->make_record(field_num, record_values.data(), record);
-    if (rc != RC::SUCCESS) {
+    if (result_code != RC::SUCCESS) {
       errmsg << "insert failed.";
-    } else if (RC::SUCCESS != (rc = target_tbl->insert_record(record))) {
+    } else if (RC::SUCCESS != (result_code = target_tbl->insert_record(record))) {
       errmsg << "insert failed.";
     }
   }
@@ -111,7 +111,7 @@ void LoadDataExecutor::load_data(Table *target_tbl, const char *data_file, SqlRe
     file_values.clear();
     common::split_string(line, delim, file_values);
     std::stringstream errmsg;
-    result_code = insert_record_from_file(table, file_values, record_values, errmsg);
+    rc = insert_record_from_file(target_tbl, file_values, record_values, errmsg);
     if (rc != RC::SUCCESS) {
       result_string << "Line:" << line_num << " insert record failed:" << errmsg.str() << ". error:" << strrc(rc)
                     << std::endl;

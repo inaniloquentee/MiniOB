@@ -34,3 +34,22 @@ src/observer/sql/parser/lex_sql.h
 src/observer/sql/parser/yacc_sql.cpp
 src/observer/sql/parser/yacc_sql.hpp
 #*#
+# CMake build files
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+Makefile
+*.o
+*.o.d
+*.a
+*.so
+*.dylib
+bin/
+lib/
+*.cmake
+*.marks
+.build/
+*.d
+*.ts
+*.make
+*.internal

@@ -24,26 +24,26 @@ RC ExpressionIterator::iterate_child_expr(Expression &expr, function<RC(unique_p
 
   switch (expr.type()) {
     case ExprType::CAST: {
-      auto &cast_expr = static_cast<CastExpr &>(expr_ptr);
-      rc = callback(cast_expr.child());
+      auto &cast_expr = static_cast<CastExpr &>(expr);
+      result_code = callback(cast_expr.child());
     } break;
 
     case ExprType::COMPARISON: {
 
-      auto &comparison_expr = static_cast<ComparisonExpr &>(expr_ptr);
-      rc = callback(comparison_expr.left());
+      auto &comparison_expr = static_cast<ComparisonExpr &>(expr);
+      result_code = callback(comparison_expr.left());
 
-      if (OB_SUCC(rc)) {
-        rc = callback(comparison_expr.right());
+      if (OB_SUCC(result_code)) {
+        result_code = callback(comparison_expr.right());
       }
 
     } break;
 
     case ExprType::CONJUNCTION: {
-      auto &conjunction_expr = static_cast<ConjunctionExpr &>(expr_ptr);
+      auto &conjunction_expr = static_cast<ConjunctionExpr &>(expr);
       for (auto &child : conjunction_expr.children()) {
-        rc = callback(child);
-        if (OB_FAIL(rc)) {
+        result_code = callback(child);
+        if (OB_FAIL(result_code)) {
           break;
         }
       }
@@ -51,38 +51,38 @@ RC ExpressionIterator::iterate_child_expr(Expression &expr, function<RC(unique_p
 
     case ExprType::ARITHMETIC: {
 
-      auto &arithmetic_expr = static_cast<ArithmeticExpr &>(expr_ptr);
+      auto &arithmetic_expr = static_cast<ArithmeticExpr &>(expr);
       if (arithmetic_expr.arithmetic_type() != ArithmeticExpr::Type::NEGATIVE) {
-        rc = callback(arithmetic_expr.left());
+        result_code = callback(arithmetic_expr.left());
       }
-      if (OB_SUCC(rc)) {
-        rc = callback(arithmetic_expr.right());
+      if (OB_SUCC(result_code)) {
+        result_code = callback(arithmetic_expr.right());
       }
     } break;
     case ExprType::AGGREGATION: {
-      auto &aggregate_expr = static_cast<AggregateExpr &>(expr_ptr);
-      rc = callback(aggregate_expr.child());
+      auto &aggregate_expr = static_cast<AggregateExpr &>(expr);
+      result_code = callback(aggregate_expr.child());
     } break;
     case ExprType::LIKE: {
-      auto &like_expr = static_cast<LikeExpr &>(expr_ptr);
-      rc              = callback(like_expr.sExpr());
-      if (OB_SUCC(rc)) {
-        rc = callback(like_expr.pExpr());
+      auto &like_expr = static_cast<LikeExpr &>(expr);
+      result_code              = callback(like_expr.sExpr());
+      if (OB_SUCC(result_code)) {
+        result_code = callback(like_expr.pExpr());
       }
     } break;
     case ExprType::VECTOR_DISTANCE_EXPR: {
-      auto &vde = static_cast<VectorDistanceExpr &>(expr_ptr);
-      rc                    = callback(vde.left());
-      if (OB_SUCC(rc)) {
-        rc = callback(vde.right());
+      auto &vde = static_cast<VectorDistanceExpr &>(expr);
+      result_code                    = callback(vde.left());
+      if (OB_SUCC(result_code)) {
+        result_code = callback(vde.right());
       }
     } break;
 
     case ExprType::IS: {
-      auto &is_expr = static_cast<IsExpr &>(expr_ptr);
-      rc            = callback(is_expr.left());
-      if (OB_SUCC(rc)) {
-        rc = callback(is_expr.right());
+      auto &is_expr = static_cast<IsExpr &>(expr);
+      result_code            = callback(is_expr.left());
+      if (OB_SUCC(result_code)) {
+        result_code = callback(is_expr.right());
       }
     } break;
     case ExprType::VALUES:

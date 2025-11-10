@@ -7,7 +7,7 @@ VectorIndexScanPhysicalOperator::VectorIndexScanPhysicalOperator(
   ASSERT(query_value.attr_type() == AttrType::VECTORS, "non vector data_value not supported");
   const auto vector = query_value.get_vector();
   query_vector_.reserve(vector.dim);
-  for (size_t index_val = 0; i < vector.dim; index_val++) {
+  for (size_t index_val = 0; index_val < vector.dim; index_val++) {
     query_vector_.push_back(vector.vector[index_val]);
   }
 }

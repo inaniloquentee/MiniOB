@@ -13,9 +13,9 @@ See the Mulan PSL v2 for more details. */
 //
 
 #include "optimize_stage.h"
-#include "sql/statement_obj/statement_obj.h"
-#include "sql/statement_obj/create_view_stmt.h"
-#include "sql/statement_obj/create_table_stmt.h"
+#include "sql/stmt/stmt.h"
+#include "sql/stmt/create_view_stmt.h"
+#include "sql/stmt/create_table_stmt.h"
 #include "sql/operator/logical_operator.h"
 #include "event/sql_event.h"
 #include "event/session_event.h"
@@ -63,7 +63,7 @@ RC OptimizeStage::handle_request(SQLStageEvent *sql_event)
   sql_event->set_operator(std::move(physical_operator));
 
   // create table set physical operator_node
-  Stmt *statement_obj = sql_event->statement_obj();
+  Stmt *statement_obj = sql_event->stmt();
   if (statement_obj->type() == StmtType::CREATE_TABLE) {
     auto *create_table_stmt = static_cast<CreateTableStmt *>(statement_obj);
     if (create_table_stmt->select_stmt() != nullptr) {
@@ -169,7 +169,7 @@ RC OptimizeStage::rewrite(unique_ptr<LogicalOperator> &logical_operator)
 
 RC OptimizeStage::create_logical_plan(SQLStageEvent *sql_event, unique_ptr<LogicalOperator> &logical_operator)
 {
-  Stmt *statement_obj = sql_event->statement_obj();
+  Stmt *statement_obj = sql_event->stmt();
   if (nullptr == statement_obj) {
     return RC::UNIMPLEMENTED;
   }

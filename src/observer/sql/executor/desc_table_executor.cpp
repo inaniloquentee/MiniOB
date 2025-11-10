@@ -18,9 +18,9 @@ See the Mulan PSL v2 for more details. */
 
 #include "common/log/log.h"
 #include "event/session_event.h"
-#include "event/event_ptr.h"
+#include "event/sql_event.h"
 #include "session/session.h"
-#include "sql/phys_op/string_list_physical_operator.h"
+#include "sql/operator/string_list_physical_operator.h"
 #include "sql/stmt/desc_table_stmt.h"
 #include "storage/db/db.h"
 #include "storage/table/table.h"
@@ -31,25 +31,25 @@ RC DescTableExecutor::execute(SQLStageEvent *event_ptr)
 {
   RC            rc            = RC::SUCCESS;
   Stmt         *stmt          = event_ptr->stmt();
-  SessionEvent *sess_event = event_ptr->sess_event();
-  Session      *session       = session_event->session();
+  SessionEvent *sess_event = event_ptr->session_event();
+  Session      *session       = sess_event->session();
   ASSERT(stmt->type() == StmtType::DESC_TABLE,
       "desc table executor can not run this command: %d",
       static_cast<int>(stmt->type()));
 
   DescTableStmt *desc_table_stmt = static_cast<DescTableStmt *>(stmt);
-  SqlResult     *sql_result      = session_event->result_ptr();
-  const char    *relation_name      = desc_table_stmt->relation_name().c_str();
+  SqlResult     *sql_result      = sess_event->sql_result();
+  const char    *relation_name      = desc_table_stmt->table_name().c_str();
 
   Db    *db    = session->get_current_db();
   Table *target_tbl = db->find_table(relation_name);
-  if (table != nullptr) {
+  if (target_tbl != nullptr) {
     TupleSchema tuple_schema;
     tuple_schema.append_cell(TupleCellSpec("", "Field", "Field"));
     tuple_schema.append_cell(TupleCellSpec("", "Type", "Type"));
     tuple_schema.append_cell(TupleCellSpec("", "Length", "Length"));
 
-    result_ptr->set_tuple_schema(tuple_schema);
+    sql_result->set_tuple_schema(tuple_schema);
 
     auto             oper       = new StringListPhysicalOperator;
     const TableMeta &table_meta = target_tbl->table_meta();
@@ -58,11 +58,11 @@ RC DescTableExecutor::execute(SQLStageEvent *event_ptr)
       oper->append({col_meta->name(), attr_type_to_string(col_meta->type()), std::to_string(col_meta->len())});
     }
 
-    result_ptr->set_operator(unique_ptr<PhysicalOperator>(oper));
+    sql_result->set_operator(unique_ptr<PhysicalOperator>(oper));
   } else {
 
-    result_ptr->set_return_code(RC::SCHEMA_TABLE_NOT_EXIST);
-    result_ptr->set_state_string("Table not exists");
+    sql_result->set_return_code(RC::SCHEMA_TABLE_NOT_EXIST);
+    sql_result->set_state_string("Table not exists");
   }
-  return result_code;
+  return rc;
 }

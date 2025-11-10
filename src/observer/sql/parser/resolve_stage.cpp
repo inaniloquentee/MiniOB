@@ -4,22 +4,6 @@ You can use this software according to the terms and conditions of the Mulan PSL
 You may obtain a copy of Mulan PSL v2 at:
          http://license.coscl.org.cn/MulanPSL2
 THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
-
-#include "resolve_stage.h"
-#include "common/conf/ini.h"
-#include "common/io/io.h"
-#include "common/lang/string.h"
-#include "common/log/log.h"
-#include "event/session_event_obj.h"
-#include "event/sql_event_obj.h"
-#include "session/session.h"
-#include "query_text/statement_ptr/statement_ptr.h"
-#include "query_text/statement_ptr/select_stmt.h"
-#include "query_text/statement_ptr/create_view_stmt.h"
-#include "storage/db/db.h"
-#include <string.h>
-#include <string>
-
 EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
 MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
 See the Mulan PSL v2 for more details. */
@@ -28,7 +12,20 @@ See the Mulan PSL v2 for more details. */
 // Created by Longda on 2021/4/13.
 //
 
-
+#include "resolve_stage.h"
+#include "common/conf/ini.h"
+#include "common/io/io.h"
+#include "common/lang/string.h"
+#include "common/log/log.h"
+#include "event/session_event.h"
+#include "event/sql_event.h"
+#include "session/session.h"
+#include "sql/stmt/stmt.h"
+#include "sql/stmt/select_stmt.h"
+#include "sql/stmt/create_view_stmt.h"
+#include "storage/db/db.h"
+#include <string.h>
+#include <string>
 
 
 using namespace common;
@@ -36,7 +33,7 @@ using namespace common;
 RC ResolveStage::handle_request(SQLStageEvent *sql_event_obj)
 {
   RC            parse_result            = RC::SUCCESS;
-  SessionEvent *session_event_obj = sql_event_obj->session_event_obj();
+  SessionEvent *session_event_obj = sql_event_obj->session_event();
   SqlResult    *sql_result    = session_event_obj->sql_result();
 
   Db *db = session_event_obj->session()->get_current_db();

@@ -4,6 +4,9 @@ You can use this software according to the terms and conditions of the Mulan PSL
 You may obtain a copy of Mulan PSL v2 at:
          http://license.coscl.org.cn/MulanPSL2
 THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+See the Mulan PSL v2 for more details. */
 
 #include "sql/optimizer/logical_plan_generator.h"
 #include "sql/operator/calc_logical_operator.h"
@@ -18,23 +21,19 @@ THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
 #include "sql/operator/group_by_logical_operator.h"
 #include "sql/operator/update_logical_opeator.h"
 #include "sql/operator/order_by_logical_operator.h"
-#include "sql/statement_obj/create_table_stmt.h"
-#include "sql/statement_obj/calc_stmt.h"
-#include "sql/statement_obj/create_view_stmt.h"
-#include "sql/statement_obj/delete_stmt.h"
-#include "sql/statement_obj/explain_stmt.h"
-#include "sql/statement_obj/filter_stmt.h"
-#include "sql/statement_obj/insert_stmt.h"
-#include "sql/statement_obj/select_stmt.h"
-#include "sql/statement_obj/update_stmt.h"
-#include "sql/statement_obj/statement_obj.h"
-#include "sql/expression_obj/expression_iterator.h"
+#include "sql/stmt/create_table_stmt.h"
+#include "sql/stmt/calc_stmt.h"
+#include "sql/stmt/create_view_stmt.h"
+#include "sql/stmt/delete_stmt.h"
+#include "sql/stmt/explain_stmt.h"
+#include "sql/stmt/filter_stmt.h"
+#include "sql/stmt/insert_stmt.h"
+#include "sql/stmt/select_stmt.h"
+#include "sql/stmt/update_stmt.h"
+#include "sql/stmt/stmt.h"
+#include "sql/expr/expression_iterator.h"
 #include <common/log/log.h>
 #include <memory>
-
-EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
-MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
-See the Mulan PSL v2 for more details. */
 
 //
 // Created by Wangyunlai on 2023/08/16.
@@ -247,7 +246,7 @@ RC LogicalPlanGenerator::create_plan(FilterStmt *filter_stmt, unique_ptr<Logical
         // exists / not exists 可能会使得 left_expr 为空
         if (cmp_expr_->left() != nullptr && cmp_expr_->left()->type() == ExprType::SUB_QUERY) {
           auto sub_query_expr = static_cast<SubqueryExpr *>(cmp_expr_->left().get());
-          auto sub_query_stmt = static_cast<SelectStmt *>(sub_query_expr->statement_obj().get());
+          auto sub_query_stmt = static_cast<SelectStmt *>(sub_query_expr->stmt().get());
           unique_ptr<LogicalOperator> sub_query_oper;
           result_status = create_plan(sub_query_stmt, sub_query_oper);
           if (result_status != RC::SUCCESS) {
@@ -258,7 +257,7 @@ RC LogicalPlanGenerator::create_plan(FilterStmt *filter_stmt, unique_ptr<Logical
         }
         if (cmp_expr_->right() != nullptr && cmp_expr_->right()->type() == ExprType::SUB_QUERY) {
           auto sub_query_expr = static_cast<SubqueryExpr *>(cmp_expr_->right().get());
-          auto sub_query_stmt = static_cast<SelectStmt *>(sub_query_expr->statement_obj().get());
+          auto sub_query_stmt = static_cast<SelectStmt *>(sub_query_expr->stmt().get());
           unique_ptr<LogicalOperator> sub_query_oper;
           result_status = create_plan(sub_query_stmt, sub_query_oper);
           if (result_status != RC::SUCCESS) {
@@ -379,22 +378,15 @@ RC LogicalPlanGenerator::create_plan(ExplainStmt *explain_stmt, unique_ptr<Logic
 
   Stmt *nested_stmt = explain_stmt->child();
 
-<<<<<<< Updated upstream
-  RC result_status = create(child_stmt, child_node);
-  if (result_status != RC::SUCCESS) {
-    LOG_WARN("failed to create explain's child operator. result_status=%s", strrc(result_status));
-    return result_status;
-=======
-  RC rc = create(nested_stmt, child_oper);
+  RC rc = create(nested_stmt, child_node);
   if (rc != RC::SUCCESS) {
     LOG_WARN("failed to create explain's child operator. rc=%s", strrc(rc));
     return rc;
->>>>>>> Stashed changes
   }
 
   logical_operator = unique_ptr<LogicalOperator>(new ExplainLogicalOperator);
   logical_operator->add_child(std::move(child_node));
-  return result_status;
+  return rc;
 }
 
 RC LogicalPlanGenerator::create_group_by_plan(SelectStmt *select_stmt, unique_ptr<LogicalOperator> &logical_operator)
@@ -524,7 +516,7 @@ RC LogicalPlanGenerator::create_plan(UpdateStmt *update_stmt, std::unique_ptr<Lo
   for (auto &expression_obj : update_stmt_exprs) {
     if (expression_obj->type() == ExprType::SUB_QUERY) {
       auto sub_query_expr = static_cast<SubqueryExpr *>(expression_obj.get());
-      auto sub_query_stmt = static_cast<SelectStmt *>(sub_query_expr->statement_obj().get());
+      auto sub_query_stmt = static_cast<SelectStmt *>(sub_query_expr->stmt().get());
       unique_ptr<LogicalOperator> sub_query_logical_oper;
       result_status = create_plan(sub_query_stmt, sub_query_logical_oper);
       if (result_status != RC::SUCCESS) {

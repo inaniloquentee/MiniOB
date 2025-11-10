@@ -14,7 +14,7 @@ See the Mulan PSL v2 for more details. */
 
 #include "sql/optimizer/conjunction_simplification_rule.h"
 #include "common/log/log.h"
-#include "sql/expression_obj/expression.h"
+#include "sql/expr/expression.h"
 
 RC try_to_get_bool_constant(std::unique_ptr<Expression> &expression_obj, bool &constant_value)
 {

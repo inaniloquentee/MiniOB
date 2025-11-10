@@ -46,5 +46,5 @@ public:
   Tuple &tuple_at(size_t idx_val);
 
 private:
-  std::std::vector<std::unique_ptr<Tuple>> tuples_;
+  std::vector<std::unique_ptr<Tuple>> tuples_;
 };
